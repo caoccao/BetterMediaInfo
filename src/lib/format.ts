@@ -37,80 +37,44 @@ export function shrinkFileName(fileName: string, maxLength: number): string {
   return fileName;
 }
 
-interface FormatTier {
-  divisor: number;
-  label: string;
-}
-
 function precisionToDecimalPlaces(precision: Protocol.FormatPrecision): number {
   switch (precision) {
     case Protocol.FormatPrecision.Zero: return 0;
     case Protocol.FormatPrecision.One: return 1;
     case Protocol.FormatPrecision.Two: return 2;
+    case Protocol.FormatPrecision.Three: return 3;
   }
 }
 
-function unitToTiers(unit: Protocol.FormatUnit): FormatTier[] {
-  switch (unit) {
-    case Protocol.FormatUnit.K:
-      return [{ divisor: 1024, label: "K" }];
-    case Protocol.FormatUnit.KM:
-      return [
-        { divisor: 1024, label: "K" },
-        { divisor: 1048576, label: "M" },
-      ];
-    case Protocol.FormatUnit.KMG:
-      return [
-        { divisor: 1024, label: "K" },
-        { divisor: 1048576, label: "M" },
-        { divisor: 1073741824, label: "G" },
-      ];
-    case Protocol.FormatUnit.KMGT:
-      return [
-        { divisor: 1024, label: "K" },
-        { divisor: 1048576, label: "M" },
-        { divisor: 1073741824, label: "G" },
-        { divisor: 1099511627776, label: "T" },
-      ];
-    case Protocol.FormatUnit.KMi:
-      return [
-        { divisor: 1e3, label: "Ki" },
-        { divisor: 1e6, label: "Mi" },
-      ];
-    case Protocol.FormatUnit.KMiGi:
-      return [
-        { divisor: 1e3, label: "Ki" },
-        { divisor: 1e6, label: "Mi" },
-        { divisor: 1e9, label: "Gi" },
-      ];
-    case Protocol.FormatUnit.KMiGiTi:
-      return [
-        { divisor: 1e3, label: "Ki" },
-        { divisor: 1e6, label: "Mi" },
-        { divisor: 1e9, label: "Gi" },
-        { divisor: 1e12, label: "Ti" },
-      ];
+function formatScaledValue(
+  value: string | undefined | null,
+  suffix: string,
+  precision: Protocol.FormatPrecision,
+  unit: Protocol.FormatUnit,
+  sizeUnits: Protocol.SizeUnits,
+): string {
+  if (!value) return "";
+
+  const amount = parseInt(value);
+  const base = sizeUnits === Protocol.SizeUnits.Binary ? 1024 : 1000;
+  // Each character of the unit (K, KM, KMG, KMGT) represents one power of the base.
+  for (let i = unit.length - 1; i >= 0; i--) {
+    const divisor = base ** (i + 1);
+    if (amount >= divisor) {
+      const scaled = (amount / divisor).toFixed(precisionToDecimalPlaces(precision));
+      return `${trimFractionZeros(scaled)}${unit[i]}${suffix}`;
+    }
   }
+  return `${value}${suffix}`;
 }
 
 export function transformBitRate(
   value: string | undefined | null,
   precision: Protocol.FormatPrecision = Protocol.FormatPrecision.Two,
   unit: Protocol.FormatUnit = Protocol.FormatUnit.KMGT,
+  sizeUnits: Protocol.SizeUnits = Protocol.defaultSizeUnits,
 ): string {
-  if (!value) return "";
-
-  const bitRate = parseInt(value);
-  const decimalPlaces = precisionToDecimalPlaces(precision);
-  const tiers = unitToTiers(unit);
-
-  for (let i = tiers.length - 1; i >= 0; i--) {
-    if (bitRate > tiers[i].divisor) {
-      return `${trimFractionZeros((bitRate / tiers[i].divisor).toFixed(decimalPlaces))}${tiers[i].label}bps`;
-    }
-  }
-
-  return `${value}bps`;
+  return formatScaledValue(value, "bps", precision, unit, sizeUnits);
 }
 
 export function transformDefault(value: string | undefined | null): string {
@@ -164,20 +128,9 @@ export function transformSize(
   value: string | undefined | null,
   precision: Protocol.FormatPrecision = Protocol.FormatPrecision.Two,
   unit: Protocol.FormatUnit = Protocol.FormatUnit.KMGT,
+  sizeUnits: Protocol.SizeUnits = Protocol.defaultSizeUnits,
 ): string {
-  if (!value) return "";
-
-  const size = parseInt(value);
-  const decimalPlaces = precisionToDecimalPlaces(precision);
-  const tiers = unitToTiers(unit);
-
-  for (let i = tiers.length - 1; i >= 0; i--) {
-    if (size > tiers[i].divisor) {
-      return `${trimFractionZeros((size / tiers[i].divisor).toFixed(decimalPlaces))}${tiers[i].label}B`;
-    }
-  }
-
-  return `${value}B`;
+  return formatScaledValue(value, "B", precision, unit, sizeUnits);
 }
 
 export function transformTime(

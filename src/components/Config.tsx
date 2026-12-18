@@ -129,34 +129,25 @@ enum ConfigTab {
   Update = 'Update',
 }
 
-interface StreamFormatState {
-  bitRatePrecision: Protocol.FormatPrecision;
-  bitRateUnit: Protocol.FormatUnit;
-  sizePrecision: Protocol.FormatPrecision;
-  sizeUnit: Protocol.FormatUnit;
-}
-
-const defaultStreamFormat: StreamFormatState = {
-  bitRatePrecision: Protocol.FormatPrecision.Two,
-  bitRateUnit: Protocol.FormatUnit.KMGT,
-  sizePrecision: Protocol.FormatPrecision.Two,
-  sizeUnit: Protocol.FormatUnit.KMGT,
+const defaultNumberFormat: Protocol.ConfigNumberFormat = {
+  precision: Protocol.FormatPrecision.Two,
+  unit: Protocol.FormatUnit.KMGT,
+  sizeUnits: Protocol.defaultSizeUnits,
 };
 
-function initStreamFormat(sf: Protocol.ConfigStreamFormat | undefined): StreamFormatState {
-  return {
-    bitRatePrecision: sf?.bitRate?.precision ?? Protocol.FormatPrecision.Two,
-    bitRateUnit: sf?.bitRate?.unit ?? Protocol.FormatUnit.KMGT,
-    sizePrecision: sf?.size?.precision ?? Protocol.FormatPrecision.Two,
-    sizeUnit: sf?.size?.unit ?? Protocol.FormatUnit.KMGT,
-  };
-}
+const defaultStreamFormat: Protocol.ConfigStreamFormat = {
+  bitRate: defaultNumberFormat,
+  size: defaultNumberFormat,
+};
 
-function toConfigStreamFormat(s: StreamFormatState): Protocol.ConfigStreamFormat {
-  return {
-    bitRate: { precision: s.bitRatePrecision, unit: s.bitRateUnit },
-    size: { precision: s.sizePrecision, unit: s.sizeUnit },
-  };
+const formatFields = ['bitRate', 'size'] as const;
+
+function streamFormatChanged(current: Protocol.ConfigStreamFormat, saved: Protocol.ConfigStreamFormat) {
+  return formatFields.some((key) =>
+    current[key].precision !== saved[key].precision ||
+    current[key].unit !== saved[key].unit ||
+    current[key].sizeUnits !== saved[key].sizeUnits
+  );
 }
 
 function SectionHeader({
@@ -203,82 +194,64 @@ function SettingRow({ label, children }: { label: string; children: React.ReactN
 function StreamFormatPanel({
   state,
   onChange,
-  bitRateLabel,
-  sizeLabel,
-  precisionLabel,
-  unitLabel,
 }: {
-  state: StreamFormatState;
-  onChange: (next: StreamFormatState) => void;
-  bitRateLabel: string;
-  sizeLabel: string;
-  precisionLabel: string;
-  unitLabel: string;
+  state: Protocol.ConfigStreamFormat;
+  onChange: (next: Protocol.ConfigStreamFormat) => void;
 }) {
+  const { t } = useTranslation();
   return (
     <Stack spacing={2}>
-      <Box>
-        <Typography variant="body2" sx={{ fontWeight: 500, mb: 1 }}>{bitRateLabel}</Typography>
-        <Box sx={{ display: 'flex', gap: 2 }}>
-          <Box sx={{ flex: 1 }}>
-            <Typography variant="caption" color="text.secondary">{precisionLabel}</Typography>
-            <FormControl size="small" fullWidth sx={{ mt: 0.5 }}>
-              <Select
-                value={state.bitRatePrecision}
-                onChange={(e) => onChange({ ...state, bitRatePrecision: e.target.value as Protocol.FormatPrecision })}
-              >
-                {Protocol.getFormatPrecisions().map((p) => (
-                  <MenuItem key={p} value={p}>{Protocol.getFormatPrecisionLabel(p)}</MenuItem>
-                ))}
-              </Select>
-            </FormControl>
+      {formatFields.map((key) => {
+        const format = state[key];
+        const update = (changes: Partial<Protocol.ConfigNumberFormat>) =>
+          onChange({ ...state, [key]: { ...format, ...changes } });
+        const label = t(`config.${key}`);
+        return (
+          <Box key={key} role="group" aria-label={label}>
+            <Typography variant="body2" sx={{ fontWeight: 500, mb: 1 }}>{label}</Typography>
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2 }}>
+              <FormControl size="small" sx={{ flex: '1 1 112px' }}>
+                <Typography variant="caption" color="text.secondary">{t('config.precision')}</Typography>
+                <Select
+                  sx={{ mt: 0.5 }}
+                  inputProps={{ 'aria-label': t('config.precision') }}
+                  value={format.precision}
+                  onChange={(e) => update({ precision: e.target.value as Protocol.FormatPrecision })}
+                >
+                  {Protocol.getFormatPrecisions().map((p) => (
+                    <MenuItem key={p} value={p}>{Protocol.getFormatPrecisionLabel(p)}</MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+              <FormControl size="small" sx={{ flex: '1 1 112px' }}>
+                <Typography variant="caption" color="text.secondary">{t('config.unit')}</Typography>
+                <Select
+                  sx={{ mt: 0.5 }}
+                  inputProps={{ 'aria-label': t('config.unit') }}
+                  value={format.unit}
+                  onChange={(e) => update({ unit: e.target.value as Protocol.FormatUnit })}
+                >
+                  {Protocol.getFormatUnits().map((unit) => (
+                    <MenuItem key={unit} value={unit}>{Protocol.getFormatUnitLabel(unit)}</MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+              <FormControl size="small" sx={{ flex: '1.5 1 264px' }}>
+                <Typography variant="caption" color="text.secondary">{t('config.sizeUnits')}</Typography>
+                <Select
+                  sx={{ mt: 0.5 }}
+                  inputProps={{ 'aria-label': t('config.sizeUnits') }}
+                  value={format.sizeUnits}
+                  onChange={(e) => update({ sizeUnits: e.target.value as Protocol.SizeUnits })}
+                >
+                  <MenuItem value={Protocol.SizeUnits.Binary}>{t('config.sizeUnitsBinary')}</MenuItem>
+                  <MenuItem value={Protocol.SizeUnits.Decimal}>{t('config.sizeUnitsDecimal')}</MenuItem>
+                </Select>
+              </FormControl>
+            </Box>
           </Box>
-          <Box sx={{ flex: 1 }}>
-            <Typography variant="caption" color="text.secondary">{unitLabel}</Typography>
-            <FormControl size="small" fullWidth sx={{ mt: 0.5 }}>
-              <Select
-                value={state.bitRateUnit}
-                onChange={(e) => onChange({ ...state, bitRateUnit: e.target.value as Protocol.FormatUnit })}
-              >
-                {Protocol.getFormatUnits().map((u) => (
-                  <MenuItem key={u} value={u}>{Protocol.getFormatUnitLabel(u)}</MenuItem>
-                ))}
-              </Select>
-            </FormControl>
-          </Box>
-        </Box>
-      </Box>
-      <Box>
-        <Typography variant="body2" sx={{ fontWeight: 500, mb: 1 }}>{sizeLabel}</Typography>
-        <Box sx={{ display: 'flex', gap: 2 }}>
-          <Box sx={{ flex: 1 }}>
-            <Typography variant="caption" color="text.secondary">{precisionLabel}</Typography>
-            <FormControl size="small" fullWidth sx={{ mt: 0.5 }}>
-              <Select
-                value={state.sizePrecision}
-                onChange={(e) => onChange({ ...state, sizePrecision: e.target.value as Protocol.FormatPrecision })}
-              >
-                {Protocol.getFormatPrecisions().map((p) => (
-                  <MenuItem key={p} value={p}>{Protocol.getFormatPrecisionLabel(p)}</MenuItem>
-                ))}
-              </Select>
-            </FormControl>
-          </Box>
-          <Box sx={{ flex: 1 }}>
-            <Typography variant="caption" color="text.secondary">{unitLabel}</Typography>
-            <FormControl size="small" fullWidth sx={{ mt: 0.5 }}>
-              <Select
-                value={state.sizeUnit}
-                onChange={(e) => onChange({ ...state, sizeUnit: e.target.value as Protocol.FormatUnit })}
-              >
-                {Protocol.getFormatUnits().map((u) => (
-                  <MenuItem key={u} value={u}>{Protocol.getFormatUnitLabel(u)}</MenuItem>
-                ))}
-              </Select>
-            </FormControl>
-          </Box>
-        </Box>
-      </Box>
+        );
+      })}
     </Stack>
   );
 }
@@ -1703,9 +1676,9 @@ export default function Config() {
   const [fileExtensionsAudio, setFileExtensionsAudio] = useState('');
   const [fileExtensionsImage, setFileExtensionsImage] = useState('');
   const [fileExtensionsVideo, setFileExtensionsVideo] = useState('');
-  const [videoFormat, setVideoFormat] = useState<StreamFormatState>({ ...defaultStreamFormat });
-  const [audioFormat, setAudioFormat] = useState<StreamFormatState>({ ...defaultStreamFormat });
-  const [subtitleFormat, setSubtitleFormat] = useState<StreamFormatState>({ ...defaultStreamFormat });
+  const [videoFormat, setVideoFormat] = useState(defaultStreamFormat);
+  const [audioFormat, setAudioFormat] = useState(defaultStreamFormat);
+  const [subtitleFormat, setSubtitleFormat] = useState(defaultStreamFormat);
   const [mkvToolNixPath, setMkvToolNixPath] = useState('');
   const [mkvPriority, setMkvPriority] = useState<Protocol.MkvPriority>(Protocol.MkvPriority.Lowest);
   const [mkvPreferredLanguages, setMkvPreferredLanguages] = useState<string[]>([]);
@@ -1776,9 +1749,9 @@ export default function Config() {
       setFileExtensionsAudio(config.fileExtensions.audio?.join(', ') ?? '');
       setFileExtensionsImage(config.fileExtensions.image?.join(', ') ?? '');
       setFileExtensionsVideo(config.fileExtensions.video?.join(', ') ?? '');
-      setVideoFormat(initStreamFormat(config.video));
-      setAudioFormat(initStreamFormat(config.audio));
-      setSubtitleFormat(initStreamFormat(config.subtitle));
+      setVideoFormat(config.video);
+      setAudioFormat(config.audio);
+      setSubtitleFormat(config.subtitle);
       setMkvToolNixPath(config.mkv?.mkvToolNixPath ?? '');
       setMkvPriority(config.mkv?.additionalParameters?.priority ?? Protocol.MkvPriority.Lowest);
       setMkvPreferredLanguages(config.mkv?.languages?.preferred ?? DEFAULT_MKV_PREFERRED_LANGUAGES);
@@ -1847,9 +1820,9 @@ export default function Config() {
       video: convertFileExtensions(fileExtensionsVideo),
     },
     language,
-    video: toConfigStreamFormat(videoFormat),
-    audio: toConfigStreamFormat(audioFormat),
-    subtitle: toConfigStreamFormat(subtitleFormat),
+    video: videoFormat,
+    audio: audioFormat,
+    subtitle: subtitleFormat,
     mkv: {
       mkvToolNixPath,
       additionalParameters: { priority: overrides.mkvPriority ?? mkvPriority },
@@ -2325,36 +2298,14 @@ export default function Config() {
   // Update store immediately when stream format changes
   useEffect(() => {
     if (!config || !isInitializedRef.current) return;
-    const videoChanged =
-      videoFormat.bitRatePrecision !== config.video?.bitRate?.precision ||
-      videoFormat.bitRateUnit !== config.video?.bitRate?.unit ||
-      videoFormat.sizePrecision !== config.video?.size?.precision ||
-      videoFormat.sizeUnit !== config.video?.size?.unit;
-    const audioChanged =
-      audioFormat.bitRatePrecision !== config.audio?.bitRate?.precision ||
-      audioFormat.bitRateUnit !== config.audio?.bitRate?.unit ||
-      audioFormat.sizePrecision !== config.audio?.size?.precision ||
-      audioFormat.sizeUnit !== config.audio?.size?.unit;
-    const subtitleChanged =
-      subtitleFormat.bitRatePrecision !== config.subtitle?.bitRate?.precision ||
-      subtitleFormat.bitRateUnit !== config.subtitle?.bitRate?.unit ||
-      subtitleFormat.sizePrecision !== config.subtitle?.size?.precision ||
-      subtitleFormat.sizeUnit !== config.subtitle?.size?.unit;
-    if (videoChanged || audioChanged || subtitleChanged) {
-      setStoreConfig({
-        ...config,
-        video: toConfigStreamFormat(videoFormat),
-        audio: toConfigStreamFormat(audioFormat),
-        subtitle: toConfigStreamFormat(subtitleFormat),
-      });
+    if (
+      streamFormatChanged(videoFormat, config.video) ||
+      streamFormatChanged(audioFormat, config.audio) ||
+      streamFormatChanged(subtitleFormat, config.subtitle)
+    ) {
+      setStoreConfig({ ...config, video: videoFormat, audio: audioFormat, subtitle: subtitleFormat });
     }
   }, [videoFormat, audioFormat, subtitleFormat, config, setStoreConfig]);
-
-  const handleStreamFormatChange = (
-    setter: React.Dispatch<React.SetStateAction<StreamFormatState>>
-  ) => (next: StreamFormatState) => {
-    setter(next);
-  };
 
   // Auto-save: persist config to disk whenever any tracked value changes (debounced)
   useEffect(() => {
@@ -2846,36 +2797,9 @@ export default function Config() {
           sx={{ minHeight: 36, textTransform: 'none' }}
         />
       </Tabs>
-      {formatTab === 0 && (
-        <StreamFormatPanel
-          state={videoFormat}
-          onChange={handleStreamFormatChange(setVideoFormat)}
-          bitRateLabel={t('config.bitRate')}
-          sizeLabel={t('config.size')}
-          precisionLabel={t('config.precision')}
-          unitLabel={t('config.unit')}
-        />
-      )}
-      {formatTab === 1 && (
-        <StreamFormatPanel
-          state={audioFormat}
-          onChange={handleStreamFormatChange(setAudioFormat)}
-          bitRateLabel={t('config.bitRate')}
-          sizeLabel={t('config.size')}
-          precisionLabel={t('config.precision')}
-          unitLabel={t('config.unit')}
-        />
-      )}
-      {formatTab === 2 && (
-        <StreamFormatPanel
-          state={subtitleFormat}
-          onChange={handleStreamFormatChange(setSubtitleFormat)}
-          bitRateLabel={t('config.bitRate')}
-          sizeLabel={t('config.size')}
-          precisionLabel={t('config.precision')}
-          unitLabel={t('config.unit')}
-        />
-      )}
+      {formatTab === 0 && <StreamFormatPanel state={videoFormat} onChange={setVideoFormat} />}
+      {formatTab === 1 && <StreamFormatPanel state={audioFormat} onChange={setAudioFormat} />}
+      {formatTab === 2 && <StreamFormatPanel state={subtitleFormat} onChange={setSubtitleFormat} />}
     </Box>
   );
 

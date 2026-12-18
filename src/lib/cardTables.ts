@@ -66,19 +66,13 @@ export function createPropertyDef(
 type Formatter = (value: any, rowData: Record<string, string>) => string;
 
 function createBitRateFormatter(streamFormat: Protocol.ConfigStreamFormat | undefined): Formatter {
-  return (value, _rowData) => {
-    const precision = streamFormat?.bitRate?.precision ?? Protocol.FormatPrecision.Two;
-    const unit = streamFormat?.bitRate?.unit ?? Protocol.FormatUnit.KMGT;
-    return transformBitRate(value, precision, unit);
-  };
+  const format = streamFormat?.bitRate;
+  return (value) => transformBitRate(value, format?.precision, format?.unit, format?.sizeUnits);
 }
 
 function createSizeFormatter(streamFormat: Protocol.ConfigStreamFormat | undefined): Formatter {
-  return (value, _rowData) => {
-    const precision = streamFormat?.size?.precision ?? Protocol.FormatPrecision.Two;
-    const unit = streamFormat?.size?.unit ?? Protocol.FormatUnit.KMGT;
-    return transformSize(value, precision, unit);
-  };
+  const format = streamFormat?.size;
+  return (value) => transformSize(value, format?.precision, format?.unit, format?.sizeUnits);
 }
 
 export function buildCommonPropertiesMap(

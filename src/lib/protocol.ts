@@ -24,6 +24,7 @@ export enum FormatPrecision {
   Zero = "Zero",
   One = "One",
   Two = "Two",
+  Three = "Three",
 }
 
 export enum FormatUnit {
@@ -31,19 +32,21 @@ export enum FormatUnit {
   KM = "KM",
   KMG = "KMG",
   KMGT = "KMGT",
-  KMi = "KMi",
-  KMiGi = "KMiGi",
-  KMiGiTi = "KMiGiTi",
 }
 
-export interface ConfigBitRate {
-  precision: FormatPrecision;
-  unit: FormatUnit;
+export enum SizeUnits {
+  Binary = "Binary",
+  Decimal = "Decimal",
 }
 
-export interface ConfigSize {
+export const defaultSizeUnits = typeof navigator !== "undefined" && /Macintosh/i.test(navigator.userAgent)
+  ? SizeUnits.Decimal
+  : SizeUnits.Binary;
+
+export interface ConfigNumberFormat {
   precision: FormatPrecision;
   unit: FormatUnit;
+  sizeUnits: SizeUnits;
 }
 
 export enum Language {
@@ -59,8 +62,8 @@ export enum Language {
 }
 
 export interface ConfigStreamFormat {
-  bitRate: ConfigBitRate;
-  size: ConfigSize;
+  bitRate: ConfigNumberFormat;
+  size: ConfigNumberFormat;
 }
 
 export enum MkvPriority {
@@ -438,7 +441,7 @@ export function getLanguageLabel(language: Language): string {
 }
 
 export function getFormatPrecisions(): FormatPrecision[] {
-  return [FormatPrecision.Zero, FormatPrecision.One, FormatPrecision.Two];
+  return [FormatPrecision.Zero, FormatPrecision.One, FormatPrecision.Two, FormatPrecision.Three];
 }
 
 export function getFormatUnits(): FormatUnit[] {
@@ -447,9 +450,6 @@ export function getFormatUnits(): FormatUnit[] {
     FormatUnit.KM,
     FormatUnit.KMG,
     FormatUnit.KMGT,
-    FormatUnit.KMi,
-    FormatUnit.KMiGi,
-    FormatUnit.KMiGiTi,
   ];
 }
 
@@ -458,6 +458,7 @@ export function getFormatPrecisionLabel(precision: FormatPrecision): string {
     case FormatPrecision.Zero: return "#";
     case FormatPrecision.One: return "#.#";
     case FormatPrecision.Two: return "#.##";
+    case FormatPrecision.Three: return "#.###";
   }
 }
 
@@ -467,9 +468,6 @@ export function getFormatUnitLabel(unit: FormatUnit): string {
     case FormatUnit.KM: return "k/M";
     case FormatUnit.KMG: return "k/M/G";
     case FormatUnit.KMGT: return "k/M/G/T";
-    case FormatUnit.KMi: return "k/Mi";
-    case FormatUnit.KMiGi: return "k/Mi/Gi";
-    case FormatUnit.KMiGiTi: return "k/Mi/Gi/Ti";
   }
 }
 

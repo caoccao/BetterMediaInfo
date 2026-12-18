@@ -26,22 +26,12 @@ use crate::constants::APP_NAME;
 
 static CONFIG: OnceLock<RwLock<Config>> = OnceLock::new();
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
 #[serde(default)]
 pub struct ConfigStreamFormat {
-  #[serde(rename = "bitRate", default)]
-  pub bit_rate: ConfigBitRate,
-  #[serde(default)]
-  pub size: ConfigSize,
-}
-
-impl Default for ConfigStreamFormat {
-  fn default() -> Self {
-    Self {
-      bit_rate: Default::default(),
-      size: Default::default(),
-    }
-  }
+  #[serde(rename = "bitRate")]
+  pub bit_rate: ConfigNumberFormat,
+  pub size: ConfigNumberFormat,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -695,6 +685,7 @@ pub enum FormatPrecision {
   Zero,
   One,
   Two,
+  Three,
 }
 
 impl Default for FormatPrecision {
@@ -709,9 +700,6 @@ pub enum FormatUnit {
   KM,
   KMG,
   KMGT,
-  KMi,
-  KMiGi,
-  KMiGiTi,
 }
 
 impl Default for FormatUnit {
@@ -720,36 +708,29 @@ impl Default for FormatUnit {
   }
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
-#[serde(default)]
-pub struct ConfigBitRate {
-  pub precision: FormatPrecision,
-  pub unit: FormatUnit,
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
+pub enum SizeUnits {
+  Binary,
+  Decimal,
 }
 
-impl Default for ConfigBitRate {
+impl Default for SizeUnits {
   fn default() -> Self {
-    Self {
-      precision: Default::default(),
-      unit: Default::default(),
+    if cfg!(target_os = "macos") {
+      Self::Decimal
+    } else {
+      Self::Binary
     }
   }
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
-#[serde(default)]
-pub struct ConfigSize {
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
+#[serde(from = "crate::config_migration::StoredNumberFormat")]
+pub struct ConfigNumberFormat {
   pub precision: FormatPrecision,
   pub unit: FormatUnit,
-}
-
-impl Default for ConfigSize {
-  fn default() -> Self {
-    Self {
-      precision: Default::default(),
-      unit: Default::default(),
-    }
-  }
+  #[serde(rename = "sizeUnits")]
+  pub size_units: SizeUnits,
 }
 
 impl Config {
@@ -1053,7 +1034,8 @@ mod tests {
     assert_eq!(config.file_extensions.audio, ConfigFileExtensions::default().audio);
     assert_eq!(config.file_extensions.image, ConfigFileExtensions::default().image);
     assert!(matches!(config.video.bit_rate.precision, FormatPrecision::Two));
-    assert!(matches!(config.video.bit_rate.unit, FormatUnit::KMi));
+    assert!(matches!(config.video.bit_rate.unit, FormatUnit::KM));
+    assert_eq!(config.video.bit_rate.size_units, SizeUnits::Decimal);
     assert_eq!(config.window.position.x, 10);
     assert_eq!(config.window.position.y, -1);
     assert_eq!(config.mkv.additional_parameters.priority, MkvPriority::Highest);
@@ -1082,6 +1064,13 @@ mod tests {
     assert_eq!(config.window.size.height, 900);
     assert!(matches!(config.video.bit_rate.precision, FormatPrecision::Two));
     assert!(matches!(config.video.bit_rate.unit, FormatUnit::KMGT));
+    let expected_units = if cfg!(target_os = "macos") {
+      SizeUnits::Decimal
+    } else {
+      SizeUnits::Binary
+    };
+    assert_eq!(config.video.bit_rate.size_units, expected_units);
+    assert_eq!(config.video.size.size_units, expected_units);
     assert_eq!(config.mkv.languages.preferred, ConfigMkvLanguages::default().preferred);
     assert_eq!(
       config.mkv.title_autocompletion.titles,

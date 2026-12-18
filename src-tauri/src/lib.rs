@@ -22,6 +22,7 @@ mod batchmkvextract;
 mod bd;
 mod bdmaster;
 mod config;
+mod config_migration;
 mod constants;
 mod context_menu;
 mod controller;
