@@ -15,7 +15,7 @@ BetterMediaInfo is a cross-platform desktop application that provides a modern G
 
 ### Prerequisites Setup
 This project requires external MediaInfoLib dependencies to be built first. See `docs/development.md` for complete setup instructions including:
-- Building MediaInfoLib, ZenLib, and zlib from source
+- Building MediaInfoLib, ZenLib, Brotli, and zlib from source
 - Platform-specific dependencies (Ubuntu packages, Xcode, Visual Studio)
 
 ### Core Development Commands
@@ -162,13 +162,15 @@ The application uses MUI's built-in theming system:
 
 External libraries that must be built before BetterMediaInfo:
 - **zlib** v1.3.2: Compression library (static build required)
-- **ZenLib**: MediaArea utility library
-- **MediaInfoLib** v26.10: Core media analysis library
+- **Brotli** 1.2.1: MediaArea fork with Visual Studio projects for JPEG XL metadata support
+- **ZenLib** v0.4.42: MediaArea utility library
+- **MediaInfoLib** v26.12: Core media analysis library
 
 The build process expects these libraries to be in sibling directories:
 ```
 parent-directory/
 ├── BetterMediaInfo/
+├── brotli/
 ├── MediaInfoLib/
 ├── ZenLib/
 └── zlib/

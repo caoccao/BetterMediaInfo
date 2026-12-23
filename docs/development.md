@@ -3,11 +3,16 @@
 ## Build MediaInfoLib
 
 * Clone the following projects to the same directory.
+* Start each command block in that parent directory. The revisions below match the CI workflows.
 
 ```sh
 git clone https://github.com/caoccao/BetterMediaInfo.git
 git clone https://github.com/MediaArea/MediaInfoLib.git
+git -C MediaInfoLib checkout v26.12
 git clone https://github.com/MediaArea/ZenLib.git
+git -C ZenLib checkout v0.4.42
+git clone https://github.com/MediaArea/brotli.git
+git -C brotli checkout 3c83ba5d4ce8092df048444e2d74a6d104986623
 ```
 
 ### Build MediaInfoLib for Linux
@@ -16,6 +21,7 @@ git clone https://github.com/MediaArea/ZenLib.git
 
 ```sh
 sudo apt-get update
+sudo apt-get install -y build-essential cmake autoconf automake libtool pkg-config zlib1g-dev librsvg2-dev
 sudo apt-get install -y libsoup-3.0-dev libjavascriptcoregtk-4.1-dev libwebkit2gtk-4.1-dev
 ```
 
@@ -36,6 +42,13 @@ cd zlib
 make -j `nproc`
 ```
 
+* Build the static Brotli decoder and common library for compressed JPEG XL metadata.
+
+```sh
+cmake -S brotli -B brotli/build -DBUILD_SHARED_LIBS=OFF -DBROTLI_BUILD_TOOLS=OFF
+cmake --build brotli/build --target brotlidec --parallel 4
+```
+
 * Build ZenLib.
 
 ```sh
@@ -50,7 +63,9 @@ make -j `nproc`
 ```sh
 cd MediaInfoLib/Project/GNU/Library
 ./autogen.sh
-./configure --enable-static
+BROTLI_CFLAGS="-I$PWD/../../../../brotli/c/include" \
+BROTLI_LIBS="-L$PWD/../../../../brotli/build -lbrotlidec -lbrotlicommon" \
+./configure --enable-static --with-brotli
 make -j `nproc`
 ```
 
@@ -61,6 +76,7 @@ make -j `nproc`
 
 ```sh
 brew install autoconf automake libtool pkg-config zlib wxwidgets
+brew install cmake coreutils
 ```
 
 * Download zlib.
@@ -80,6 +96,13 @@ cd zlib
 make -j `nproc`
 ```
 
+* Build the static Brotli decoder and common library for compressed JPEG XL metadata.
+
+```sh
+cmake -S brotli -B brotli/build -DBUILD_SHARED_LIBS=OFF -DBROTLI_BUILD_TOOLS=OFF
+cmake --build brotli/build --target brotlidec --parallel 4
+```
+
 * Build ZenLib.
 
 ```sh
@@ -94,7 +117,9 @@ make -j `nproc`
 ```sh
 cd MediaInfoLib/Project/GNU/Library
 ./autogen.sh
-./configure --enable-static
+BROTLI_CFLAGS="-I$PWD/../../../../brotli/c/include" \
+BROTLI_LIBS="-L$PWD/../../../../brotli/build -lbrotlidec -lbrotlicommon" \
+./configure --enable-static --with-brotli
 make -j `nproc`
 ```
 
@@ -120,11 +145,13 @@ cmake --build contrib/vstudio/vc18 --config Release
 * Patch MediaInfoLib to work with cmake-built zlib.
 
 ```sh
+cd BetterMediaInfo
 cd scripts/ts
 deno task patch
 ```
 
 * Build MediaInfoLib in Visual Studio 2026.
+  The solution builds ZenLib, `brotlicommon`, and `brotlidec` from the sibling checkouts and links them into `MediaInfo.dll`.
 
 ```sh
 cd MediaInfoLib\Project\MSVC2026
@@ -168,11 +195,16 @@ set RUST_LOG=debug
 
 ## Build Tauri
 
+On Windows, run the [DLL copy step](#build-nsis-installer) before `pnpm tauri build` to refresh the installer resources.
+
 ```sh
+cd BetterMediaInfo
 pnpm install
 pnpm tauri dev
 pnpm tauri build
 ```
+
+Open About to verify that the loaded MediaInfoLib version is 26.12.
 
 ## Build Installers
 

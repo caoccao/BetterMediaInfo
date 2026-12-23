@@ -17,8 +17,9 @@ on:
 
 env:
   BETTER_MEDIA_INFO_VERSION: 1.3.0
-  MEDIA_INFO_LIB_VERSION: v26.10
-  ZEN_LIB_VERSION: 2785fe6d942ad5f0e2b67671a1619ba3239a6941
+  BROTLI_VERSION: 3c83ba5d4ce8092df048444e2d74a6d104986623
+  MEDIA_INFO_LIB_VERSION: v26.12
+  ZEN_LIB_VERSION: v0.4.42
 
 jobs:
   build_package:
@@ -65,11 +66,16 @@ jobs:
         cmake -G "Visual Studio 18 2026" -A x64 -S . -B contrib/vstudio/vc18
         cmake --build contrib/vstudio/vc18 --config Release
 
+    - name: Download Brotli
+      run: |
+        cd ..
+        git clone https://github.com/MediaArea/brotli.git
+        git -C brotli checkout ${{ env.BROTLI_VERSION }}
+
     - name: Download ZenLib
       run: |
         cd ..
-        git clone https://github.com/MediaArea/ZenLib.git
-        git -C ZenLib checkout ${{ env.ZEN_LIB_VERSION }}
+        git clone -b ${{ env.ZEN_LIB_VERSION }} --depth 1 https://github.com/MediaArea/ZenLib.git
 
     - name: Build MediaInfoLib
       run: |

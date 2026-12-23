@@ -50,6 +50,7 @@ impl Lib for ExternalLib {
 
   fn link(&self, root_path: &Path) {
     let lib_path = root_path.join(self.source_path.as_str());
+    println!("cargo:rerun-if-changed={}", lib_path.join(&self.file_name).display());
     if self.is_static {
       println!("cargo::warning=Search static lib at {}", lib_path.to_str().unwrap());
       println!("cargo:rustc-link-search=native={}", lib_path.to_str().unwrap());
@@ -106,6 +107,17 @@ fn main() {
       source_path: "ZenLib/Project/GNU/Library/.libs".to_owned(),
     };
     zen_lib.link(root_path);
+
+    // MediaInfoLib uses Brotli to read compressed JPEG XL boxes.
+    for name in ["brotlidec", "brotlicommon"] {
+      ExternalLib {
+        is_static: true,
+        file_name: format!("lib{name}.a"),
+        lib_name: name.to_owned(),
+        source_path: "brotli/build".to_owned(),
+      }
+      .link(root_path);
+    }
   }
 
   #[cfg(target_os = "linux")]

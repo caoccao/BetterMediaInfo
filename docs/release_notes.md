@@ -2,6 +2,7 @@
 
 ## 1.3.0
 
+* Upgraded MediaInfoLib to v26.12
 * Added a choice of binary or decimal units and up to three decimal places for sizes and bit rates.
 
 ## 1.2.0
