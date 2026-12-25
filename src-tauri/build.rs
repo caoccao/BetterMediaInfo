@@ -16,13 +16,7 @@
 */
 
 use std::env;
-use std::fs;
-use std::path::{Path, PathBuf};
-
-trait Lib {
-  fn deploy(&self, root_path: &Path);
-  fn link(&self, root_path: &Path);
-}
+use std::path::Path;
 
 struct ExternalLib {
   is_static: bool,
@@ -31,23 +25,7 @@ struct ExternalLib {
   source_path: String,
 }
 
-impl Lib for ExternalLib {
-  fn deploy(&self, root_path: &Path) {
-    if !self.is_static {
-      let source_lib_path_buf = root_path.join(self.source_path.as_str()).join(self.file_name.as_str());
-      let out_dir = env::var("OUT_DIR").unwrap();
-      let out_path = Path::new(out_dir.as_str())
-        .parent()
-        .unwrap()
-        .parent()
-        .unwrap()
-        .parent()
-        .unwrap();
-      let target_lib_path_buf = out_path.join(self.file_name.as_str());
-      copy(source_lib_path_buf, target_lib_path_buf);
-    }
-  }
-
+impl ExternalLib {
   fn link(&self, root_path: &Path) {
     let lib_path = root_path.join(self.source_path.as_str());
     println!("cargo:rerun-if-changed={}", lib_path.join(&self.file_name).display());
@@ -65,23 +43,34 @@ impl Lib for ExternalLib {
   }
 }
 
-fn copy(source_lib_path_buf: PathBuf, target_lib_path_buf: PathBuf) {
-  let is_copy = if target_lib_path_buf.exists() {
-    let source_metadata = fs::metadata(source_lib_path_buf.clone())
-      .expect(format!("Failed to get metadata of {}", source_lib_path_buf.to_str().unwrap()).as_str());
-    let target_metadata = fs::metadata(target_lib_path_buf.clone())
-      .expect(format!("Failed to get metadata of {}", target_lib_path_buf.to_str().unwrap()).as_str());
-    source_metadata.modified().unwrap() != target_metadata.modified().unwrap()
-  } else {
-    true
-  };
-  if is_copy {
-    fs::copy(source_lib_path_buf.clone(), target_lib_path_buf.clone()).unwrap();
-    println!(
-      "cargo::warning=Copy from {} to {}",
-      source_lib_path_buf.to_str().unwrap(),
-      target_lib_path_buf.to_str().unwrap()
-    );
+#[cfg(windows)]
+fn deploy_dlls(root_path: &Path, media_info: &ExternalLib) {
+  use std::path::PathBuf;
+
+  // Cargo 1.100 added a directory below <profile>/build. Locate that boundary
+  // instead of assuming a fixed number of parents between OUT_DIR and the executable.
+  let out_dir = PathBuf::from(env::var_os("OUT_DIR").unwrap());
+  let profile_dir = out_dir
+    .ancestors()
+    .find(|dir| dir.ends_with("build"))
+    .and_then(Path::parent)
+    .expect("Expected OUT_DIR under the Cargo profile's build directory");
+  let system32 = PathBuf::from(env::var_os("SystemRoot").unwrap()).join("System32");
+  let media_info_dll = root_path.join(&media_info.source_path).join(&media_info.file_name);
+  for source in [
+    media_info_dll,
+    system32.join("msvcp140.dll"),
+    system32.join("vcruntime140.dll"),
+    system32.join("vcruntime140_1.dll"),
+  ] {
+    let target = profile_dir.join(source.file_name().unwrap());
+    if let Ok(existing) = target.metadata()
+      && existing.modified().unwrap() == source.metadata().unwrap().modified().unwrap()
+    {
+      continue;
+    }
+    std::fs::copy(&source, &target)
+      .unwrap_or_else(|err| panic!("Failed to copy {} to {}: {err}", source.display(), target.display()));
   }
 }
 
@@ -143,27 +132,8 @@ fn main() {
   };
 
   media_info_lib.link(root_path);
-  media_info_lib.deploy(root_path);
-
-  #[cfg(target_os = "windows")]
-  {
-    let system_root_path = env::var("SystemRoot").expect("Failed to get SystemRoot");
-    let out_dir = env::var("OUT_DIR").unwrap();
-    let out_path = Path::new(out_dir.as_str())
-      .parent()
-      .unwrap()
-      .parent()
-      .unwrap()
-      .parent()
-      .unwrap();
-    ["msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll"]
-      .into_iter()
-      .for_each(|file_name| {
-        let source_lib_path_buf = Path::new(system_root_path.as_str()).join("System32").join(file_name);
-        let target_lib_path_buf = out_path.join(file_name);
-        copy(source_lib_path_buf, target_lib_path_buf);
-      });
-  }
+  #[cfg(windows)]
+  deploy_dlls(root_path, &media_info_lib);
 
   tauri_build::build()
 }

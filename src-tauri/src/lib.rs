@@ -51,7 +51,10 @@ async fn are_extensions_context_menu_registered(extensions: Vec<String>) -> Resu
 // delegates to a `controller` method; keep them ordered alphabetically by name.
 
 #[tauri::command]
-async fn cancel_ffmpeg_capture(window: tauri::Window, state: tauri::State<'_, FfmpegCaptureState>) -> Result<(), String> {
+async fn cancel_ffmpeg_capture(
+  window: tauri::Window,
+  state: tauri::State<'_, FfmpegCaptureState>,
+) -> Result<(), String> {
   log::debug!("cancel_ffmpeg_capture({})", window.label());
   controller::cancel_ffmpeg_capture(&window, &state.children, &state.cancels).await;
   Ok(())
@@ -184,9 +187,7 @@ async fn get_stream_count(file: String) -> Result<Vec<protocol::StreamCount>, St
 }
 
 #[tauri::command]
-async fn get_update_result(
-  state: tauri::State<'_, UpdateCheckState>,
-) -> Result<Option<UpdateCheckResult>, String> {
+async fn get_update_result(state: tauri::State<'_, UpdateCheckState>) -> Result<Option<UpdateCheckResult>, String> {
   log::debug!("get_update_result");
   Ok(controller::get_update_result(&state.result).await)
 }
@@ -194,7 +195,9 @@ async fn get_update_result(
 #[tauri::command]
 async fn is_folder_context_menu_registered() -> Result<bool, String> {
   log::debug!("is_folder_context_menu_registered");
-  controller::is_folder_context_menu_registered().await.map_err(convert_error)
+  controller::is_folder_context_menu_registered()
+    .await
+    .map_err(convert_error)
 }
 
 #[tauri::command]
@@ -320,7 +323,12 @@ async fn run_ffmpeg_capture(
   preview_width: u32,
   state: tauri::State<'_, FfmpegCaptureState>,
 ) -> Result<(), String> {
-  log::debug!("run_ffmpeg_capture({:?}, {}, {})", args, output_pattern, duration_seconds);
+  log::debug!(
+    "run_ffmpeg_capture({:?}, {}, {})",
+    args,
+    output_pattern,
+    duration_seconds
+  );
   controller::run_ffmpeg_capture(
     window,
     args,
@@ -328,8 +336,7 @@ async fn run_ffmpeg_capture(
     duration_seconds,
     trim,
     preview_width,
-    state.children.clone(),
-    state.cancels.clone(),
+    &state,
   )
   .await
   .map_err(convert_error)
@@ -395,7 +402,9 @@ async fn unregister_extensions_context_menu(extensions: Vec<String>) -> Result<(
 #[tauri::command]
 async fn unregister_folder_context_menu() -> Result<(), String> {
   log::debug!("unregister_folder_context_menu");
-  controller::unregister_folder_context_menu().await.map_err(convert_error)
+  controller::unregister_folder_context_menu()
+    .await
+    .map_err(convert_error)
 }
 
 #[tauri::command]

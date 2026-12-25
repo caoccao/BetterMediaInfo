@@ -170,7 +170,10 @@ mod tests {
     assert_eq!(parse_language_region("en-US"), language_region("en", Some("US")));
     assert_eq!(parse_language_region("zh_CN.UTF-8"), language_region("zh", Some("CN")));
     assert_eq!(parse_language_region("zh-Hans-CN"), language_region("zh", Some("CN")));
-    assert_eq!(parse_language_region("fr_FR.UTF-8@euro"), language_region("fr", Some("FR")));
+    assert_eq!(
+      parse_language_region("fr_FR.UTF-8@euro"),
+      language_region("fr", Some("FR"))
+    );
     assert_eq!(parse_language_region("es-419"), language_region("es", Some("419")));
     assert_eq!(parse_language_region("de-u-co-phonebk"), language_region("de", None));
     assert_eq!(parse_language_region("ja"), language_region("ja", None));
@@ -201,6 +204,9 @@ mod tests {
 
   #[test]
   fn test_detect_ctype_locale() {
-    assert!(detect_ctype_locale().is_some(), "The C runtime should accept a detected or fallback locale.");
+    assert!(
+      detect_ctype_locale().is_some(),
+      "The C runtime should accept a detected or fallback locale."
+    );
   }
 }

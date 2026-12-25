@@ -41,9 +41,9 @@ impl From<StoredNumberFormat> for ConfigNumberFormat {
   fn from(stored: StoredNumberFormat) -> Self {
     // Despite their labels, the old Mi/Gi/Ti options divided by powers of 1000.
     let (unit, default_units) = match stored.unit {
-      Some(StoredUnit::KMi) => (FormatUnit::KM, SizeUnits::Decimal),
-      Some(StoredUnit::KMiGi) => (FormatUnit::KMG, SizeUnits::Decimal),
-      Some(StoredUnit::KMiGiTi) => (FormatUnit::KMGT, SizeUnits::Decimal),
+      Some(StoredUnit::KMi) => (FormatUnit::Km, SizeUnits::Decimal),
+      Some(StoredUnit::KMiGi) => (FormatUnit::Kmg, SizeUnits::Decimal),
+      Some(StoredUnit::KMiGiTi) => (FormatUnit::Kmgt, SizeUnits::Decimal),
       Some(StoredUnit::Current(unit)) => (unit, SizeUnits::default()),
       None => (FormatUnit::default(), SizeUnits::default()),
     };

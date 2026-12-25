@@ -20,7 +20,7 @@ use anyhow::Result;
 use std::cmp::Ordering;
 #[cfg(target_os = "macos")]
 use std::fs;
-use std::io::{BufReader, Read};
+use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
 
 use crate::config;
@@ -103,10 +103,8 @@ fn find_running_process_dir(exe_name: &str) -> Option<PathBuf> {
     if !name.eq_ignore_ascii_case(exe_name) {
       continue;
     }
-    if let Some(exe) = process.exe() {
-      if let Some(parent) = exe.parent() {
-        return Some(parent.to_path_buf());
-      }
+    if let Some(parent) = process.exe().and_then(Path::parent) {
+      return Some(parent.to_path_buf());
     }
   }
   None
@@ -195,25 +193,23 @@ pub async fn get_mkv_tracks(file: String) -> Result<Vec<MkvTrack>> {
 }
 
 pub async fn get_mkvtoolnix_status(path: String, check_running: bool) -> Result<MkvToolNixStatus> {
-  if check_running {
-    if let Some(dir) = find_running_process_dir(mkvtoolnix_gui_process_name()) {
-      let mkvmerge_found = has_tool(&dir, "mkvmerge");
-      let mkvextract_found = has_tool(&dir, "mkvextract");
-      let mkvpropedit_found = has_tool(&dir, "mkvpropedit");
-      if mkvmerge_found || mkvextract_found || mkvpropedit_found {
-        let path_string = dir.to_string_lossy().to_string();
-        let mut cfg = config::get_config();
-        if cfg.mkv.mkv_toolnix_path != path_string {
-          cfg.mkv.mkv_toolnix_path = path_string.clone();
-          config::set_config(cfg)?;
-        }
-        return Ok(MkvToolNixStatus {
-          mkvmerge_found,
-          mkvextract_found,
-          mkvpropedit_found,
-          mkv_toolnix_path: path_string,
-        });
+  if check_running && let Some(dir) = find_running_process_dir(mkvtoolnix_gui_process_name()) {
+    let mkvmerge_found = has_tool(&dir, "mkvmerge");
+    let mkvextract_found = has_tool(&dir, "mkvextract");
+    let mkvpropedit_found = has_tool(&dir, "mkvpropedit");
+    if mkvmerge_found || mkvextract_found || mkvpropedit_found {
+      let path_string = dir.to_string_lossy().to_string();
+      let mut cfg = config::get_config();
+      if cfg.mkv.mkv_toolnix_path != path_string {
+        cfg.mkv.mkv_toolnix_path = path_string.clone();
+        config::set_config(cfg)?;
       }
+      return Ok(MkvToolNixStatus {
+        mkvmerge_found,
+        mkvextract_found,
+        mkvpropedit_found,
+        mkv_toolnix_path: path_string,
+      });
     }
   }
   let trimmed_path = path.trim();
@@ -250,7 +246,7 @@ fn get_tool_path(path: &Path, tool: &str) -> PathBuf {
   #[cfg(target_os = "windows")]
   {
     let exe_path = path.join(format!("{}.exe", tool));
-    if exe_path.exists() && exe_path.is_file() {
+    if exe_path.is_file() {
       return exe_path;
     }
   }
@@ -258,18 +254,7 @@ fn get_tool_path(path: &Path, tool: &str) -> PathBuf {
 }
 
 fn has_tool(path: &Path, tool: &str) -> bool {
-  let tool_path = path.join(tool);
-  if tool_path.exists() && tool_path.is_file() {
-    return true;
-  }
-  #[cfg(target_os = "windows")]
-  {
-    let tool_exe_path = path.join(format!("{}.exe", tool));
-    if tool_exe_path.exists() && tool_exe_path.is_file() {
-      return true;
-    }
-  }
-  false
+  get_tool_path(path, tool).is_file()
 }
 
 #[cfg(target_os = "macos")]
@@ -305,15 +290,7 @@ pub(crate) fn parse_mkvmerge_progress(line: &str) -> Option<u32> {
 
 pub(crate) fn parse_mkvpropedit_progress(line: &str) -> Option<u32> {
   let before_percent = line.rsplit_once('%')?.0.trim_end();
-  let digits_reversed: String = before_percent
-    .chars()
-    .rev()
-    .take_while(|character| character.is_ascii_digit())
-    .collect();
-  if digits_reversed.is_empty() {
-    return None;
-  }
-  let digits: String = digits_reversed.chars().rev().collect();
+  let digits = before_percent.rsplit(|c: char| !c.is_ascii_digit()).next()?;
   digits.parse::<u32>().ok().filter(|percent| *percent <= 100)
 }
 
@@ -346,48 +323,32 @@ fn persist_mkvtoolnix_path_if_auto_detected(resolution: &MkvToolNixResolution) -
   Ok(())
 }
 
-pub(crate) fn read_mkvextract_output<F>(reader: impl Read, mut on_line: F)
-where
-  F: FnMut(&str),
-{
-  let mut buf_reader = BufReader::new(reader);
-  let mut current_line = Vec::new();
-  let mut byte = [0u8; 1];
-  loop {
-    match buf_reader.read(&mut byte) {
-      Ok(0) => break,
-      Ok(_) => {
-        if byte[0] == b'\r' || byte[0] == b'\n' {
-          if !current_line.is_empty() {
-            let line = String::from_utf8_lossy(&current_line);
-            on_line(&line);
-            current_line.clear();
-          }
-        } else {
-          current_line.push(byte[0]);
-        }
-      }
-      Err(_) => break,
+/// MKVToolNix uses carriage returns for live progress and newlines for messages.
+/// Only buffer a line when it spans multiple reads, including split UTF-8 characters.
+pub(crate) fn read_output(reader: impl Read, mut on_line: impl FnMut(&str)) {
+  let mut reader = BufReader::new(reader);
+  let mut pending = Vec::new();
+  while let Ok(mut bytes) = reader.fill_buf() {
+    let len = bytes.len();
+    if len == 0 {
+      break;
     }
+    while let Some((line, rest)) = bytes.split_once(|&b| matches!(b, b'\r' | b'\n')) {
+      if !pending.is_empty() {
+        pending.extend_from_slice(line);
+        on_line(&String::from_utf8_lossy(&pending));
+        pending.clear();
+      } else if !line.is_empty() {
+        on_line(&String::from_utf8_lossy(line));
+      }
+      bytes = rest;
+    }
+    pending.extend_from_slice(bytes);
+    reader.consume(len);
   }
-  if !current_line.is_empty() {
-    let line = String::from_utf8_lossy(&current_line);
-    on_line(&line);
+  if !pending.is_empty() {
+    on_line(&String::from_utf8_lossy(&pending));
   }
-}
-
-pub(crate) fn read_mkvmerge_output<F>(reader: impl Read, on_line: F)
-where
-  F: FnMut(&str),
-{
-  read_mkvextract_output(reader, on_line)
-}
-
-pub(crate) fn read_mkvpropedit_output<F>(reader: impl Read, on_line: F)
-where
-  F: FnMut(&str),
-{
-  read_mkvextract_output(reader, on_line)
 }
 
 fn resolve_mkvtoolnix(path: &str, tools: &[&str]) -> MkvToolNixResolution {
@@ -402,14 +363,14 @@ fn resolve_mkvtoolnix(path: &str, tools: &[&str]) -> MkvToolNixResolution {
   }
   #[cfg(target_os = "macos")]
   {
-    if is_default_macos_mkvtoolnix_path(trimmed_path) {
-      if let Some(latest_path) = find_latest_versioned_macos_mkvtoolnix_path(tools) {
-        return MkvToolNixResolution {
-          path: latest_path,
-          auto_detected: true,
-          found: true,
-        };
-      }
+    if is_default_macos_mkvtoolnix_path(trimmed_path)
+      && let Some(latest_path) = find_latest_versioned_macos_mkvtoolnix_path(tools)
+    {
+      return MkvToolNixResolution {
+        path: latest_path,
+        auto_detected: true,
+        found: true,
+      };
     }
   }
   MkvToolNixResolution {
@@ -529,6 +490,19 @@ mod tests {
     assert_eq!(parse_mkvpropedit_progress("Fortschritt: 7%"), Some(7));
     assert_eq!(parse_mkvpropedit_progress("Progress: 100%"), Some(100));
     assert_eq!(parse_mkvpropedit_progress("Progress: 101%"), None);
+    assert_eq!(parse_mkvpropedit_progress("1% → 進捗 50 %"), Some(50));
+    assert_eq!(parse_mkvpropedit_progress("Progress: %"), None);
     assert_eq!(parse_mkvpropedit_progress("The file is being analyzed."), None);
+  }
+
+  #[test]
+  fn reads_progress_across_buffer_boundaries() {
+    let input = "進捗 5%\r\n\rProgress: 42%\rDone".as_bytes();
+    for boundary in 0..=input.len() {
+      let (first, second) = input.split_at(boundary);
+      let mut lines = Vec::new();
+      read_output(first.chain(second), |line| lines.push(line.to_owned()));
+      assert_eq!(lines, ["進捗 5%", "Progress: 42%", "Done"], "split at byte {boundary}");
+    }
   }
 }

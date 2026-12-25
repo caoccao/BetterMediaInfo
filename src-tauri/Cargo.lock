@@ -11,7 +11,6 @@ dependencies = [
  "image",
  "libc",
  "log",
- "once_cell",
  "serde",
  "serde_json",
  "sys-locale",

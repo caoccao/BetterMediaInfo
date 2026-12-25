@@ -24,13 +24,11 @@
 )]
 
 use anyhow::{Result, anyhow};
-use once_cell::sync::Lazy;
 use serde::{Deserialize, Serialize};
-use std::cmp::Ordering;
 use std::os::raw;
 use std::path::{Path, PathBuf};
-use std::usize;
-use widestring::WideCString;
+use std::sync::LazyLock;
+use widestring::{WideCStr, WideCString};
 
 use crate::locale;
 
@@ -57,7 +55,7 @@ const DEFAULT_OPTION_VALUE: &str = "";
 ///
 /// The locale comes from the OS (see `locale::detect_ctype_locale`). The
 /// `Info_Parameters` text is cached here so nothing needs to request it again.
-static INFO_PARAMETERS: Lazy<String> = Lazy::new(|| {
+static INFO_PARAMETERS: LazyLock<String> = LazyLock::new(|| {
   let media_info = MediaInfo::new_handle();
   media_info
     .setOption(MediaInfoSetOption::CharSet, "UTF-8")
@@ -95,16 +93,15 @@ unsafe extern "C" {
   fn MediaInfo_Option(handle: *mut mi_void, option: *const mi_wchar, value: *const mi_wchar) -> *const mi_wchar;
 }
 
-fn from_wchars(pointer: *const mi_wchar) -> String {
-  let mut current_pointer = pointer;
-  let mut length = 0;
-  while (unsafe { *current_pointer } != 0) {
-    unsafe {
-      current_pointer = current_pointer.offset(1);
-    }
-    length += 1;
+/// # Safety
+/// A non-null pointer must refer to a NUL-terminated MediaInfoLib string
+/// that stays valid until the conversion completes.
+unsafe fn from_wchars(pointer: *const mi_wchar) -> String {
+  if pointer.is_null() {
+    return String::new();
   }
-  unsafe { WideCString::from_ptr_truncate(pointer, length) }.to_string_lossy()
+  // Borrow the handle's output buffer only until the next MediaInfoLib call.
+  unsafe { WideCStr::from_ptr_str(pointer) }.to_string_lossy()
 }
 
 /// Converts `s` to the NUL-terminated wide string MediaInfoLib expects. On Linux and
@@ -279,7 +276,7 @@ impl MediaInfo {
         search_kind as mi_kind,
       )
     };
-    Ok(from_wchars(result))
+    Ok(unsafe { from_wchars(result) })
   }
 
   pub fn getCountByStreamKind(&self, stream_kind: MediaInfoStreamKind) -> usize {
@@ -298,11 +295,11 @@ impl MediaInfo {
     let option = to_wchars(option);
     let value = to_wchars(DEFAULT_OPTION_VALUE);
     let result = unsafe { MediaInfo_Option(self.handle, option.as_ptr(), value.as_ptr()) };
-    Ok(from_wchars(result))
+    Ok(unsafe { from_wchars(result) })
   }
 
   pub fn new() -> Self {
-    Lazy::force(&INFO_PARAMETERS);
+    LazyLock::force(&INFO_PARAMETERS);
     Self::new_handle()
   }
 
@@ -333,7 +330,7 @@ impl MediaInfo {
     let option = to_wchars(option_string);
     let value = to_wchars(value);
     let result = unsafe { MediaInfo_Option(self.handle, option.as_ptr(), value.as_ptr()) };
-    Ok(from_wchars(result))
+    Ok(unsafe { from_wchars(result) })
   }
 }
 
@@ -363,7 +360,7 @@ impl MediaInfoFile {
     // Charset, locale, and parameter tables are global to MediaInfoLib. `MediaInfo::new()`
     // sets them up once; changing them here for each file raced with parses on other threads.
     let media_info = MediaInfo::new();
-    media_info.open(&path).expect("Failed to open video file.");
+    media_info.open(path).expect("Failed to open video file.");
     let path = path.to_path_buf();
     Self { media_info, path }
   }

@@ -16,7 +16,7 @@
 */
 
 use anyhow::Result;
-use std::io::{BufRead, BufReader, Read};
+use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdout, Command, Stdio};
 
@@ -30,13 +30,13 @@ fn binary_path(dir: &Path) -> Option<PathBuf> {
   // Unlike the GUI tools there is no running-process or app-bundle detection,
   // because FFmpeg is a command-line binary rather than a launchable app.
   let direct = dir.join(TOOL_STEM);
-  if direct.exists() && direct.is_file() {
+  if direct.is_file() {
     return Some(direct);
   }
   #[cfg(target_os = "windows")]
   {
     let exe = dir.join(format!("{}.exe", TOOL_STEM));
-    if exe.exists() && exe.is_file() {
+    if exe.is_file() {
       return Some(exe);
     }
   }
@@ -48,7 +48,7 @@ fn binary_path(dir: &Path) -> Option<PathBuf> {
 /// slider in the preview window. `-ss` before `-i` is fast keyframe seeking.
 pub fn capture_frame(file: String, position_seconds: f64, max_width: u32) -> Result<Vec<u8>> {
   let path = Path::new(&file);
-  if !path.exists() || !path.is_file() {
+  if !path.is_file() {
     return Err(anyhow::anyhow!("File not found: {}", file));
   }
   let pos = if position_seconds.is_finite() && position_seconds > 0.0 {
@@ -64,7 +64,7 @@ pub fn capture_frame(file: String, position_seconds: f64, max_width: u32) -> Res
     "-ss".to_string(),
     format!("{:.3}", pos),
     "-i".to_string(),
-    file.clone(),
+    file,
     "-frames:v".to_string(),
     "1".to_string(),
     "-vf".to_string(),
@@ -75,31 +75,22 @@ pub fn capture_frame(file: String, position_seconds: f64, max_width: u32) -> Res
     "png".to_string(),
     "pipe:1".to_string(),
   ];
-  let mut child = spawn_ffmpeg(&args)?;
-  let mut stdout = child
-    .stdout
-    .take()
-    .ok_or_else(|| anyhow::anyhow!("Failed to capture stdout"))?;
-  let mut buf = Vec::new();
-  stdout.read_to_end(&mut buf)?;
-  let status = child.wait()?;
-  if !status.success() {
-    let mut err = String::new();
-    if let Some(mut stderr) = child.stderr.take() {
-      let _ = stderr.read_to_string(&mut err);
-    }
+  // Drain both pipes concurrently so a long error message cannot stall a frame request.
+  let output = spawn_ffmpeg(&args)?.wait_with_output()?;
+  if !output.status.success() {
+    let err = String::from_utf8_lossy(&output.stderr);
     return Err(anyhow::anyhow!("FFMPEG_FRAME_FAILED:{}", err.trim()));
   }
-  if buf.is_empty() {
+  if output.stdout.is_empty() {
     return Err(anyhow::anyhow!("FFMPEG_FRAME_FAILED:no frame produced"));
   }
-  Ok(buf)
+  Ok(output.stdout)
 }
 
 /// Squared Euclidean distance between a pixel's RGB and a reference color, with
 /// each channel normalized to `0..=1` (so the result is directly comparable to a
 /// `(percent / 100)^2` fuzz threshold).
-fn color_dist_sq(p: &[u8], r: f64, g: f64, b: f64) -> f64 {
+fn color_dist_sq(p: &[u8; 4], r: f64, g: f64, b: f64) -> f64 {
   let dr = (p[0] as f64 - r) / 255.0;
   let dg = (p[1] as f64 - g) / 255.0;
   let db = (p[2] as f64 - b) / 255.0;
@@ -158,26 +149,22 @@ fn content_bounds(
   if let Some(c) = consistent_corner_color(rgba) {
     refs.push((c.0 as f64, c.1 as f64, c.2 as f64));
   }
-  let is_background = |p: &[u8]| -> bool {
+  let is_background = |p: &[u8; 4]| -> bool {
     if p[3] == 0 {
       return true; // fully transparent pixels are border regardless of color
     }
     refs.iter().any(|&(r, g, b)| color_dist_sq(p, r, g, b) <= fuzz_sq)
   };
-  let row_stride = width as usize * 4;
-  let pixels = rgba.as_raw();
+  let row_stride = width as usize;
+  let (pixels, _) = rgba.as_raw().as_chunks::<4>();
   let row_has_content = |y: u32| -> bool {
     let row_start = y as usize * row_stride;
     pixels[row_start..row_start + row_stride]
-      .chunks_exact(4)
+      .iter()
       .any(|p| !is_background(p))
   };
   let column_has_content = |x: u32, top: u32, bottom: u32| -> bool {
-    let x_offset = x as usize * 4;
-    (top..=bottom).any(|y| {
-      let i = y as usize * row_stride + x_offset;
-      !is_background(&pixels[i..i + 4])
-    })
+    (top..=bottom).any(|y| !is_background(&pixels[y as usize * row_stride + x as usize]))
   };
 
   let top = (0..height).find(|&y| row_has_content(y))?;
@@ -198,36 +185,37 @@ fn content_bounds(
 /// overwhelm the webview. Falls back to the original bytes if anything fails, so
 /// a frame is always available; returns the original unchanged when already
 /// within `max_width`.
-pub fn downscale_for_preview(bytes: &[u8], ext: &str, max_width: u32) -> Vec<u8> {
+pub fn downscale_for_preview(bytes: Vec<u8>, ext: &str, max_width: u32) -> Vec<u8> {
   use image::ImageEncoder;
-  let Ok(img) = image::load_from_memory(bytes) else {
-    return bytes.to_vec();
+  let Ok(img) = image::load_from_memory(&bytes) else {
+    return bytes;
   };
   if img.width() <= max_width {
-    return bytes.to_vec();
+    return bytes;
   }
   let img = img.resize(max_width, u32::MAX, image::imageops::FilterType::Triangle);
   let mut out = std::io::Cursor::new(Vec::new());
   let encoded = if matches!(ext.to_ascii_lowercase().as_str(), "jpg" | "jpeg") {
-    let rgb = img.to_rgb8();
+    let rgb = img.into_rgb8();
     image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 85)
       .write_image(rgb.as_raw(), rgb.width(), rgb.height(), image::ExtendedColorType::Rgb8)
       .is_ok()
   } else {
-    let rgba = img.to_rgba8();
+    let rgba = img.into_rgba8();
     image::codecs::png::PngEncoder::new_with_quality(
       &mut out,
       image::codecs::png::CompressionType::Fast,
       image::codecs::png::FilterType::NoFilter,
     )
-    .write_image(rgba.as_raw(), rgba.width(), rgba.height(), image::ExtendedColorType::Rgba8)
+    .write_image(
+      rgba.as_raw(),
+      rgba.width(),
+      rgba.height(),
+      image::ExtendedColorType::Rgba8,
+    )
     .is_ok()
   };
-  if encoded {
-    out.into_inner()
-  } else {
-    bytes.to_vec()
-  }
+  if encoded { out.into_inner() } else { bytes }
 }
 
 /// Resolve the configured FFmpeg binary (the directory in config + `ffmpeg[.exe]`).
@@ -309,7 +297,9 @@ fn name_matches(name: &str, prefix: &str, suffix: &str) -> bool {
   name.len() > prefix.len() + suffix.len()
     && name.starts_with(prefix)
     && name.ends_with(suffix)
-    && name[prefix.len()..name.len() - suffix.len()].bytes().all(|b| b.is_ascii_digit())
+    && name[prefix.len()..name.len() - suffix.len()]
+      .bytes()
+      .all(|b| b.is_ascii_digit())
 }
 
 /// Find the most recently produced file for the capture pattern — the one with
@@ -335,7 +325,10 @@ pub fn newest_image_for_pattern(pattern: &Path) -> Option<PathBuf> {
 
 /// Parse a `#RRGGBB` (or `#RGB`) hex color into an `(r, g, b)` triple.
 pub fn parse_hex_color(value: &str) -> Option<(u8, u8, u8)> {
-  let hex = value.trim().trim_start_matches('#');
+  let hex = value.trim().trim_prefix('#');
+  if !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+    return None;
+  }
   match hex.len() {
     6 => {
       let r = u8::from_str_radix(&hex[0..2], 16).ok()?;
@@ -373,13 +366,11 @@ pub fn read_capture_progress<F: FnMut(f64)>(stdout: ChildStdout, mut on_time: F)
     let Ok(line) = line else {
       break;
     };
-    let line = line.trim();
-    if let Some(rest) = line.strip_prefix("out_time_us=") {
-      if let Ok(us) = rest.trim().parse::<i64>() {
-        if us >= 0 {
-          on_time(us as f64 / 1_000_000.0);
-        }
-      }
+    if let Some(rest) = line.trim().strip_prefix("out_time_us=")
+      && let Ok(us) = rest.trim().parse::<i64>()
+      && us >= 0
+    {
+      on_time(us as f64 / 1_000_000.0);
     }
   }
 }
@@ -464,7 +455,7 @@ fn split_pattern(file_pat: &str) -> Option<(String, String)> {
 /// a blank capture and the file is deleted instead.
 pub fn trim_image_file(path: &Path, color: (u8, u8, u8), tolerance_percent: f64) -> Result<TrimResult> {
   let image = image::open(path)?;
-  let rgba = image.to_rgba8();
+  let rgba = image.into_rgba8();
   let (width, height) = rgba.dimensions();
   let Some((x, y, crop_w, crop_h)) = content_bounds(&rgba, color, tolerance_percent) else {
     // Entirely background — a blank frame. Remove it rather than keep it.
@@ -548,33 +539,36 @@ where
     let queue = queue.clone();
     let tx = tx.clone();
     let cancel = cancel.clone();
-    handles.push(std::thread::spawn(move || loop {
-      if cancel.load(Ordering::SeqCst) {
-        break;
-      }
-      let path = {
-        let mut guard = queue.lock().unwrap();
-        guard.pop()
-      };
-      let Some(path) = path else {
-        break;
-      };
-      let outcome =
-        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| trim_image_file(&path, color, tolerance_percent)));
-      let result = match outcome {
-        Ok(Ok(r)) => Some(r),
-        Ok(Err(e)) => {
-          log::warn!("Failed to trim {}: {}", path.display(), e);
-          None
+    handles.push(std::thread::spawn(move || {
+      loop {
+        if cancel.load(Ordering::SeqCst) {
+          break;
         }
-        Err(_) => {
-          log::warn!("Trimming {} panicked; skipping", path.display());
-          None
+        let path = {
+          let mut guard = queue.lock().unwrap();
+          guard.pop()
+        };
+        let Some(path) = path else {
+          break;
+        };
+        let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+          trim_image_file(&path, color, tolerance_percent)
+        }));
+        let result = match outcome {
+          Ok(Ok(r)) => Some(r),
+          Ok(Err(e)) => {
+            log::warn!("Failed to trim {}: {}", path.display(), e);
+            None
+          }
+          Err(_) => {
+            log::warn!("Trimming {} panicked; skipping", path.display());
+            None
+          }
+        };
+        // A send error means the receiver hung up (caller dropped); stop working.
+        if tx.send((path, result)).is_err() {
+          break;
         }
-      };
-      // A send error means the receiver hung up (caller dropped); stop working.
-      if tx.send((path, result)).is_err() {
-        break;
       }
     }));
   }
@@ -679,11 +673,17 @@ mod tests {
     big.write_to(&mut buf, image::ImageFormat::Png).unwrap();
     let original = buf.into_inner();
     // The width is capped (which bounds the decoded payload), aspect preserved.
-    let small = downscale_for_preview(&original, "png", 1280);
-    assert_eq!(image::load_from_memory(&small).unwrap().to_rgba8().dimensions(), (1280, 640));
+    let small = downscale_for_preview(original.clone(), "png", 1280);
+    assert_eq!(
+      image::load_from_memory(&small).unwrap().to_rgba8().dimensions(),
+      (1280, 640)
+    );
     // An image already within the cap is returned unchanged (no re-encode).
-    let already = downscale_for_preview(&original, "png", 4096);
+    let input = original.clone();
+    let original_ptr = input.as_ptr();
+    let already = downscale_for_preview(input, "png", 4096);
     assert_eq!(already, original);
+    assert_eq!(already.as_ptr(), original_ptr);
   }
 
   #[test]
@@ -708,11 +708,20 @@ mod tests {
       .collect();
     assert_eq!(
       found,
-      vec!["clip_shot_0001.png", "clip_shot_0002.png", "clip_shot_0003.png", "clip_shot_0010.png"]
+      vec![
+        "clip_shot_0001.png",
+        "clip_shot_0002.png",
+        "clip_shot_0003.png",
+        "clip_shot_0010.png"
+      ]
     );
     // Newest = highest frame index (not lexicographic, not mtime).
     assert_eq!(
-      newest_image_for_pattern(&pattern).unwrap().file_name().unwrap().to_string_lossy(),
+      newest_image_for_pattern(&pattern)
+        .unwrap()
+        .file_name()
+        .unwrap()
+        .to_string_lossy(),
       "clip_shot_0010.png"
     );
     let _ = std::fs::remove_dir_all(&dir);
@@ -751,6 +760,9 @@ mod tests {
     assert_eq!(parse_hex_color("#FF8800"), Some((255, 136, 0)));
     assert_eq!(parse_hex_color("#abc"), Some((0xaa, 0xbb, 0xcc)));
     assert_eq!(parse_hex_color("#12345"), None);
+    assert_eq!(parse_hex_color("##abc"), None);
+    assert_eq!(parse_hex_color("#赤"), None);
+    assert_eq!(parse_hex_color("#aéabc"), None);
     assert_eq!(parse_hex_color("not-a-color"), None);
   }
 
@@ -819,7 +831,10 @@ mod tests {
       }
     }
     img.save_with_format(&path, image::ImageFormat::Png).unwrap();
-    assert_eq!(trim_image_file(&path, (255, 0, 255), 10.0).unwrap(), TrimResult::Unchanged);
+    assert_eq!(
+      trim_image_file(&path, (255, 0, 255), 10.0).unwrap(),
+      TrimResult::Unchanged
+    );
     assert!(path.exists());
     let _ = std::fs::remove_file(&path);
   }
@@ -834,7 +849,9 @@ mod tests {
       .unwrap();
     let cancel = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true));
     let mut progressed = 0usize;
-    let stats = trim_images(vec![crop.clone()], (0, 0, 0), 10.0, 2, cancel, |_, _, _, _| progressed += 1);
+    let stats = trim_images(vec![crop.clone()], (0, 0, 0), 10.0, 2, cancel, |_, _, _, _| {
+      progressed += 1
+    });
     assert_eq!(progressed, 0);
     assert_eq!(stats, TrimStats::default());
     // Untouched: still the original 20x16 dimensions.

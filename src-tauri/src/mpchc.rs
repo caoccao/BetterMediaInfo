@@ -26,7 +26,7 @@ const PROCESS_NAME: &str = "mpc-hc64.exe";
 
 fn binary_path(dir: &Path) -> Option<PathBuf> {
   let exe = dir.join(format!("{}.exe", TOOL_STEM));
-  if exe.exists() && exe.is_file() {
+  if exe.is_file() {
     return Some(exe);
   }
   None
@@ -39,26 +39,23 @@ fn find_running_process_dir() -> Option<PathBuf> {
     if !name.eq_ignore_ascii_case(PROCESS_NAME) {
       continue;
     }
-    if let Some(exe) = process.exe() {
-      if let Some(parent) = exe.parent() {
-        return Some(parent.to_path_buf());
-      }
+    if let Some(parent) = process.exe().and_then(Path::parent) {
+      return Some(parent.to_path_buf());
     }
   }
   None
 }
 
 pub async fn get_mpchc_status(path: String, check_running: bool) -> Result<MpcHcStatus> {
-  if check_running {
-    if let Some(dir) = find_running_process_dir() {
-      if has_executable(&dir) {
-        persist_path(&dir)?;
-        return Ok(MpcHcStatus {
-          found: true,
-          path: dir.to_string_lossy().to_string(),
-        });
-      }
-    }
+  if check_running
+    && let Some(dir) = find_running_process_dir()
+    && has_executable(&dir)
+  {
+    persist_path(&dir)?;
+    return Ok(MpcHcStatus {
+      found: true,
+      path: dir.to_string_lossy().to_string(),
+    });
   }
   let trimmed = path.trim();
   if trimmed.is_empty() {

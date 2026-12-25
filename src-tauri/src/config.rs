@@ -15,10 +15,10 @@
 * limitations under the License.
 */
 
-use anyhow::{Error, Result};
+use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use std::fs::File;
-use std::io::{BufReader, BufWriter};
+use std::io::{BufReader, BufWriter, Write};
 use std::path::PathBuf;
 use std::sync::{OnceLock, RwLock};
 
@@ -128,22 +128,13 @@ pub struct ConfigTemplates {
   pub menu: ConfigTemplateGroup,
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
 #[serde(default)]
 pub struct ConfigWindow {
   #[serde(default)]
   pub position: ConfigWindowPosition,
   #[serde(default)]
   pub size: ConfigWindowSize,
-}
-
-impl Default for ConfigWindow {
-  fn default() -> Self {
-    Self {
-      position: Default::default(),
-      size: Default::default(),
-    }
-  }
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -175,7 +166,7 @@ impl Default for ConfigWindowSize {
   }
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
 #[serde(default)]
 pub struct ConfigUpdate {
   #[serde(rename = "checkInterval", default)]
@@ -188,32 +179,17 @@ pub struct ConfigUpdate {
   pub ignore_version: String,
 }
 
-impl Default for ConfigUpdate {
-  fn default() -> Self {
-    Self {
-      check_interval: Default::default(),
-      last_checked: 0,
-      last_version: String::new(),
-      ignore_version: String::new(),
-    }
-  }
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
 pub enum UpdateCheckInterval {
   Daily,
+  #[default]
   Weekly,
   Monthly,
 }
 
-impl Default for UpdateCheckInterval {
-  fn default() -> Self {
-    Self::Weekly
-  }
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq, Eq)]
 pub enum MkvPriority {
+  #[default]
   Lowest,
   Lower,
   Normal,
@@ -221,25 +197,11 @@ pub enum MkvPriority {
   Highest,
 }
 
-impl Default for MkvPriority {
-  fn default() -> Self {
-    Self::Lowest
-  }
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
 #[serde(default)]
 pub struct ConfigMkvAdditionalParameters {
   #[serde(default)]
   pub priority: MkvPriority,
-}
-
-impl Default for ConfigMkvAdditionalParameters {
-  fn default() -> Self {
-    Self {
-      priority: MkvPriority::default(),
-    }
-  }
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -481,22 +443,13 @@ impl Default for ConfigFfmpeg {
   }
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
 #[serde(default)]
 pub struct ConfigView {
   #[serde(default)]
   pub card: ConfigCardView,
   #[serde(default)]
   pub detail: ConfigDetailView,
-}
-
-impl Default for ConfigView {
-  fn default() -> Self {
-    Self {
-      card: Default::default(),
-      detail: Default::default(),
-    }
-  }
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -593,11 +546,12 @@ impl Default for ConfigDetailView {
   }
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
 pub enum Language {
   #[serde(rename = "de")]
   De,
   #[serde(rename = "en-US")]
+  #[default]
   EnUS,
   #[serde(rename = "es")]
   Es,
@@ -613,12 +567,6 @@ pub enum Language {
   ZhHK,
   #[serde(rename = "zh-TW")]
   ZhTW,
-}
-
-impl Default for Language {
-  fn default() -> Self {
-    Self::EnUS
-  }
 }
 
 impl Language {
@@ -671,7 +619,7 @@ impl Language {
 }
 
 pub fn get_active_file_extensions() -> Vec<String> {
-  let config = get_config();
+  let config = config_lock().read().unwrap();
   match config.directory_mode {
     ConfigDirectoryMode::Audio => config.file_extensions.audio.clone(),
     ConfigDirectoryMode::Image => config.file_extensions.image.clone(),
@@ -680,32 +628,23 @@ pub fn get_active_file_extensions() -> Vec<String> {
   }
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
 pub enum FormatPrecision {
   Zero,
   One,
+  #[default]
   Two,
   Three,
 }
 
-impl Default for FormatPrecision {
-  fn default() -> Self {
-    Self::Two
-  }
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
+#[serde(rename_all = "UPPERCASE")]
 pub enum FormatUnit {
   K,
-  KM,
-  KMG,
-  KMGT,
-}
-
-impl Default for FormatUnit {
-  fn default() -> Self {
-    Self::KMGT
-  }
+  Km,
+  Kmg,
+  #[default]
+  Kmgt,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
@@ -736,10 +675,10 @@ pub struct ConfigNumberFormat {
 impl Config {
   #[cfg(target_os = "linux")]
   fn get_config_dir() -> PathBuf {
-    if let Ok(xdg) = std::env::var("XDG_CONFIG_HOME") {
-      if !xdg.is_empty() {
-        return PathBuf::from(xdg).join(APP_NAME);
-      }
+    if let Ok(xdg) = std::env::var("XDG_CONFIG_HOME")
+      && !xdg.is_empty()
+    {
+      return PathBuf::from(xdg).join(APP_NAME);
     }
     if let Ok(home) = std::env::var("HOME") {
       return PathBuf::from(home).join(".config").join(APP_NAME);
@@ -770,12 +709,11 @@ impl Config {
     };
     let is_installed =
       starts_with_env("LOCALAPPDATA") || starts_with_env("ProgramFiles") || starts_with_env("ProgramFiles(x86)");
-    if is_installed {
-      if let Ok(appdata) = std::env::var("APPDATA") {
-        if !appdata.is_empty() {
-          return PathBuf::from(appdata).join(APP_NAME);
-        }
-      }
+    if is_installed
+      && let Ok(appdata) = std::env::var("APPDATA")
+      && !appdata.is_empty()
+    {
+      return PathBuf::from(appdata).join(APP_NAME);
     }
     exe_dir
   }
@@ -786,29 +724,25 @@ impl Config {
 
   fn get_path_buf() -> PathBuf {
     let config_dir = Self::get_config_dir();
-    if !config_dir.exists() {
-      if let Err(err) = std::fs::create_dir_all(&config_dir) {
-        log::warn!("Couldn't create config dir {}: {}", config_dir.display(), err);
-      }
+    if !config_dir.exists()
+      && let Err(err) = std::fs::create_dir_all(&config_dir)
+    {
+      log::warn!("Couldn't create config dir {}: {}", config_dir.display(), err);
     }
     config_dir.join(format!("{}.json", APP_NAME))
   }
 
   fn load(path: PathBuf) -> Self {
-    let path_string = path.to_str().unwrap();
-    log::debug!("Loading config from {}.", path_string);
-    let file = File::open(&path).expect(format!("Couldn't open config file {}.", path_string).as_str());
+    log::debug!("Loading config from {}.", path.display());
+    let file = File::open(&path).unwrap_or_else(|err| panic!("Couldn't open config file {}: {err}", path.display()));
     let buf_reader = BufReader::new(file);
-    let value: serde_json::Value =
-      serde_json::from_reader(buf_reader).expect(format!("Couldn't parse config file {}.", path_string).as_str());
-    let should_save_language = value
-      .as_object()
-      .map(|object| !object.contains_key("language"))
-      .unwrap_or(false);
-    let config: Self =
-      serde_json::from_value(value).expect(format!("Couldn't parse config file {}.", path_string).as_str());
+    let value: serde_json::Value = serde_json::from_reader(buf_reader)
+      .unwrap_or_else(|err| panic!("Couldn't parse config file {}: {err}", path.display()));
+    let should_save_language = value.as_object().is_some_and(|object| !object.contains_key("language"));
+    let config: Self = serde_json::from_value(value)
+      .unwrap_or_else(|err| panic!("Couldn't parse config file {}: {err}", path.display()));
     if should_save_language {
-      log::debug!("Saving detected language to config {}.", path_string);
+      log::debug!("Saving detected language to config {}.", path.display());
       if let Err(err) = config.save(path) {
         log::error!("Couldn't save the detected language because {}", err);
       }
@@ -831,31 +765,27 @@ impl Config {
   }
 
   fn save(&self, path: PathBuf) -> Result<()> {
-    let cloned_path = path.clone();
-    let path_string = cloned_path.to_str().unwrap();
-    log::debug!("Saving config to {}.", path_string);
-    let file = File::create(path).expect(format!("Couldn't create config file {}.", path_string).as_str());
-    let buf_writer = BufWriter::new(file);
-    serde_json::to_writer_pretty(buf_writer, &self).map_err(Error::msg)
+    log::debug!("Saving config to {}.", path.display());
+    let file = File::create(&path).with_context(|| format!("Couldn't create config file {}.", path.display()))?;
+    let mut writer = BufWriter::new(file);
+    serde_json::to_writer_pretty(&mut writer, self)?;
+    writer.flush()?;
+    Ok(())
   }
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
 pub enum DisplayMode {
+  #[default]
   Auto,
   Light,
   Dark,
 }
 
-impl Default for DisplayMode {
-  fn default() -> Self {
-    Self::Auto
-  }
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
 pub enum Theme {
   #[serde(alias = "Default")]
+  #[default]
   Ocean,
   Aqua,
   Sky,
@@ -878,24 +808,13 @@ pub enum Theme {
   Emerald,
 }
 
-impl Default for Theme {
-  fn default() -> Self {
-    Self::Ocean
-  }
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
 pub enum ConfigDirectoryMode {
+  #[default]
   All = 0,
   Audio,
   Image,
   Video,
-}
-
-impl Default for ConfigDirectoryMode {
-  fn default() -> Self {
-    Self::All
-  }
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -944,12 +863,12 @@ impl Default for ConfigFileExtensions {
   }
 }
 
+fn config_lock() -> &'static RwLock<Config> {
+  CONFIG.get_or_init(|| RwLock::new(Config::new()))
+}
+
 pub fn get_config() -> Config {
-  CONFIG
-    .get_or_init(|| RwLock::new(Config::new()))
-    .read()
-    .unwrap()
-    .clone()
+  config_lock().read().unwrap().clone()
 }
 
 pub(crate) fn normalize_locale_tag(locale: &str) -> Option<String> {
@@ -979,18 +898,21 @@ pub(crate) fn normalize_locale_tag(locale: &str) -> Option<String> {
 
 pub fn set_config(config: Config) -> Result<()> {
   let config_path_buf = Config::get_path_buf();
-  let result = config.save(config_path_buf);
-  CONFIG
-    .get_or_init(|| RwLock::new(Config::new()))
-    .write()
-    .unwrap()
-    .clone_from(&config);
-  result
+  config.save(config_path_buf)?;
+  *config_lock().write().unwrap() = config;
+  Ok(())
 }
 
 #[cfg(test)]
 mod tests {
   use super::*;
+  use std::assert_matches;
+
+  #[test]
+  fn config_save_reports_file_creation_errors() {
+    let directory = std::env::temp_dir();
+    assert!(Config::default().save(directory).is_err());
+  }
 
   #[test]
   fn config_deserialization_preserves_present_nodes_while_filling_missing_children() {
@@ -1029,12 +951,12 @@ mod tests {
     .unwrap();
 
     assert!(!config.append_on_file_drop);
-    assert!(matches!(config.language, Language::Ja));
+    assert_matches!(config.language, Language::Ja);
     assert_eq!(config.file_extensions.video, vec!["mkv".to_owned()]);
     assert_eq!(config.file_extensions.audio, ConfigFileExtensions::default().audio);
     assert_eq!(config.file_extensions.image, ConfigFileExtensions::default().image);
-    assert!(matches!(config.video.bit_rate.precision, FormatPrecision::Two));
-    assert!(matches!(config.video.bit_rate.unit, FormatUnit::KM));
+    assert_matches!(config.video.bit_rate.precision, FormatPrecision::Two);
+    assert_matches!(config.video.bit_rate.unit, FormatUnit::Km);
     assert_eq!(config.video.bit_rate.size_units, SizeUnits::Decimal);
     assert_eq!(config.window.position.x, 10);
     assert_eq!(config.window.position.y, -1);
@@ -1055,15 +977,18 @@ mod tests {
     let config: Config = serde_json::from_str("{}").unwrap();
 
     assert!(config.append_on_file_drop);
-    assert!(matches!(config.display_mode, DisplayMode::Auto));
-    assert!(matches!(config.directory_mode, ConfigDirectoryMode::All));
+    assert_matches!(config.display_mode, DisplayMode::Auto);
+    assert_matches!(config.theme, Theme::Ocean);
+    assert_matches!(config.update.check_interval, UpdateCheckInterval::Weekly);
+    assert_matches!(config.mkv.additional_parameters.priority, MkvPriority::Lowest);
+    assert_matches!(config.directory_mode, ConfigDirectoryMode::All);
     assert_eq!(config.file_extensions.video, ConfigFileExtensions::default().video);
     assert_eq!(config.window.position.x, -1);
     assert_eq!(config.window.position.y, -1);
     assert_eq!(config.window.size.width, 1200);
     assert_eq!(config.window.size.height, 900);
-    assert!(matches!(config.video.bit_rate.precision, FormatPrecision::Two));
-    assert!(matches!(config.video.bit_rate.unit, FormatUnit::KMGT));
+    assert_matches!(config.video.bit_rate.precision, FormatPrecision::Two);
+    assert_matches!(config.video.bit_rate.unit, FormatUnit::Kmgt);
     let expected_units = if cfg!(target_os = "macos") {
       SizeUnits::Decimal
     } else {
@@ -1082,16 +1007,16 @@ mod tests {
 
   #[test]
   fn language_from_locale_tag_maps_supported_locales() {
-    assert!(matches!(Language::from_locale_tag("de-DE"), Some(Language::De)));
-    assert!(matches!(Language::from_locale_tag("en_US.UTF-8"), Some(Language::EnUS)));
-    assert!(matches!(Language::from_locale_tag("es-MX"), Some(Language::Es)));
-    assert!(matches!(Language::from_locale_tag("fr-CA"), Some(Language::Fr)));
-    assert!(matches!(Language::from_locale_tag("it-IT"), Some(Language::It)));
-    assert!(matches!(Language::from_locale_tag("ja-JP"), Some(Language::Ja)));
-    assert!(matches!(Language::from_locale_tag("zh-Hans-CN"), Some(Language::ZhCN)));
-    assert!(matches!(Language::from_locale_tag("zh-Hant-TW"), Some(Language::ZhTW)));
-    assert!(matches!(Language::from_locale_tag("zh-Hant-HK"), Some(Language::ZhHK)));
-    assert!(matches!(Language::from_locale_tag("zh-MO"), Some(Language::ZhHK)));
-    assert!(matches!(Language::from_locale_tag("C.UTF-8"), None));
+    assert_matches!(Language::from_locale_tag("de-DE"), Some(Language::De));
+    assert_matches!(Language::from_locale_tag("en_US.UTF-8"), Some(Language::EnUS));
+    assert_matches!(Language::from_locale_tag("es-MX"), Some(Language::Es));
+    assert_matches!(Language::from_locale_tag("fr-CA"), Some(Language::Fr));
+    assert_matches!(Language::from_locale_tag("it-IT"), Some(Language::It));
+    assert_matches!(Language::from_locale_tag("ja-JP"), Some(Language::Ja));
+    assert_matches!(Language::from_locale_tag("zh-Hans-CN"), Some(Language::ZhCN));
+    assert_matches!(Language::from_locale_tag("zh-Hant-TW"), Some(Language::ZhTW));
+    assert_matches!(Language::from_locale_tag("zh-Hant-HK"), Some(Language::ZhHK));
+    assert_matches!(Language::from_locale_tag("zh-MO"), Some(Language::ZhHK));
+    assert!(Language::from_locale_tag("C.UTF-8").is_none());
   }
 }

@@ -195,6 +195,8 @@ set RUST_LOG=debug
 
 ## Build Tauri
 
+Install [rustup](https://rustup.rs/). The app and CI use Rust 1.101.0, pinned in [src-tauri/rust-toolchain.toml](../src-tauri/rust-toolchain.toml). Run Cargo commands from `BetterMediaInfo/src-tauri` so rustup selects that toolchain.
+
 On Windows, run the [DLL copy step](#build-nsis-installer) before `pnpm tauri build` to refresh the installer resources.
 
 ```sh

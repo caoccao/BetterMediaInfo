@@ -128,7 +128,7 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     .as_secs() as i64;
   if cfg.update.last_checked == 0 || now - cfg.update.last_checked > interval_seconds {
     std::thread::spawn(move || {
-      let check_result = std::panic::catch_unwind(|| controller::check_for_updates()).unwrap_or_else(|_| {
+      let check_result = std::panic::catch_unwind(controller::check_for_updates).unwrap_or_else(|_| {
         log::error!("Update check panicked");
         Err(anyhow::anyhow!("Update check panicked"))
       });

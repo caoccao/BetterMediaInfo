@@ -25,13 +25,13 @@ const TOOL_STEM: &str = "BatchMkvExtract";
 
 fn binary_path(dir: &Path) -> Option<PathBuf> {
   let direct = dir.join(TOOL_STEM);
-  if direct.exists() && direct.is_file() {
+  if direct.is_file() {
     return Some(direct);
   }
   #[cfg(target_os = "windows")]
   {
     let exe = dir.join(format!("{}.exe", TOOL_STEM));
-    if exe.exists() && exe.is_file() {
+    if exe.is_file() {
       return Some(exe);
     }
   }
@@ -64,30 +64,24 @@ fn find_running_process_dir() -> Option<PathBuf> {
     if !name.eq_ignore_ascii_case(exe_name) {
       continue;
     }
-    if let Some(exe) = process.exe() {
-      if let Some(parent) = exe.parent() {
-        return Some(parent.to_path_buf());
-      }
+    if let Some(parent) = process.exe().and_then(Path::parent) {
+      return Some(parent.to_path_buf());
     }
   }
   None
 }
 
 pub async fn get_batchmkvextract_status(path: String, check_running: bool) -> Result<BatchMkvExtractStatus> {
-  if check_running {
-    if let Some(dir) = find_running_process_dir() {
-      // The directory we got back is the directory holding the running
-      // binary. On macOS that's `<App>.app/Contents/MacOS`, which is what
-      // we want to store. On Windows/Linux it's the install directory
-      // (e.g. `C:\Program Files\BatchMkvExtract`, `/usr/bin`).
-      if has_executable(&dir) {
-        persist_path(&dir)?;
-        return Ok(BatchMkvExtractStatus {
-          found: true,
-          path: dir.to_string_lossy().to_string(),
-        });
-      }
-    }
+  if check_running
+    && let Some(dir) = find_running_process_dir()
+    && has_executable(&dir)
+  {
+    // On macOS the binary runs from Contents/MacOS inside the app bundle.
+    persist_path(&dir)?;
+    return Ok(BatchMkvExtractStatus {
+      found: true,
+      path: dir.to_string_lossy().to_string(),
+    });
   }
   let trimmed = path.trim();
   if trimmed.is_empty() {
