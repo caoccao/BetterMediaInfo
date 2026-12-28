@@ -1,0 +1,22 @@
+{
+  "name": "bettermi-scripts",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.24.0",
+  "engines": {
+    "node": "^26.8.0",
+    "pnpm": "11.x"
+  },
+  "scripts": {
+    "change-version": "node change-version.ts",
+    "check": "biome check . && tsc --noEmit",
+    "download-artifacts": "node download-artifacts.ts",
+    "format": "biome format --write .",
+    "patch": "node patch-mediainfolib.ts"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.12",
+    "@types/node": "26.6.12",
+    "typescript": "5.9.3"
+  }
+}

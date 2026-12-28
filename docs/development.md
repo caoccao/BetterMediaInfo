@@ -1,5 +1,7 @@
 # Development
 
+Install Node.js 26 and pnpm 11. The [artifact downloader](#typescript-tools) uses the built-in ZIP API introduced in Node.js 26.8.
+
 ## Build MediaInfoLib
 
 * Clone the following projects to the same directory.
@@ -145,9 +147,9 @@ cmake --build contrib/vstudio/vc18 --config Release
 * Patch MediaInfoLib to work with cmake-built zlib.
 
 ```sh
-cd BetterMediaInfo
-cd scripts/ts
-deno task patch
+cd BetterMediaInfo/scripts/ts
+pnpm install --frozen-lockfile
+pnpm run patch
 ```
 
 * Build MediaInfoLib in Visual Studio 2026.
@@ -157,6 +159,24 @@ deno task patch
 cd MediaInfoLib\Project\MSVC2026
 msbuild MediaInfoLib.slnx -t:rebuild -verbosity:diag -property:Configuration=Release -property:Platform=x64
 ```
+
+## TypeScript Tools
+
+[`scripts/ts`](../scripts/ts) is a standalone pnpm project. From the parent directory of the checkouts, install the development dependencies and check the scripts.
+
+```sh
+cd BetterMediaInfo/scripts/ts
+pnpm install --frozen-lockfile
+pnpm run check
+```
+
+Use `pnpm run format` to format the scripts with Biome. Run the following commands from `scripts/ts`.
+
+* `pnpm run change-version` updates the app manifests and build workflows using the versions in [change-version.ts](../scripts/ts/change-version.ts).
+* `pnpm run patch` patches the sibling MediaInfoLib and zlib projects for the Windows build.
+* `pnpm run download-artifacts --dry-run` lists the artifacts for the current commit. Use `pnpm run download-artifacts -o <folder>` to extract them. This requires Git and an authenticated GitHub CLI (`gh auth login`).
+
+You can also run each TypeScript file directly with Node.js, for example `node download-artifacts.ts --help`. Only formatting and type checking require development dependencies.
 
 ## Generate bindings.rs on Windows
 

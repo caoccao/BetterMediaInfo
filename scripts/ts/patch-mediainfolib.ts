@@ -15,86 +15,46 @@
 * limitations under the License.
 */
 
-import * as fs from "https://deno.land/std/fs/mod.ts";
-import * as path from "https://deno.land/std/path/mod.ts";
+import { existsSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { extname, join, resolve } from "node:path";
 
-const rootDirPath = path.join(
-  path.dirname(path.fromFileUrl(import.meta.url)),
-  "../../../",
-);
+const rootDirPath = resolve(import.meta.dirname, "../../..");
+const projectDir = join(rootDirPath, "MediaInfoLib/Project/MSVC2026");
+const zlibProject = join(rootDirPath, "zlib/contrib/vstudio/vc18/zlibstat.vcxproj");
+const zlibLibrary = String.raw`..\..\..\..\zlib\contrib\vstudio\vc18\Release\zs.lib`;
 
-function patchFile(
-  filePath: string,
-  replacements: Array<[string | RegExp, string]>,
-) {
-  const fullPath = path.join(rootDirPath, filePath);
-  if (!fs.existsSync(fullPath)) {
-    console.error(`%c${fullPath} is not found.`, "color: red");
-    return;
+if (!existsSync(zlibProject)) {
+  symlinkSync("zlibstatic.vcxproj", zlibProject, "file");
+  console.info(`Created symlink ${zlibProject}`);
+}
+
+// Insert the value once, even when the patch is run again on the same checkout.
+function prependValue(content: string, marker: string, value: string): string {
+  const prefix = `${value};`;
+  return content.replaceAll(marker, (match, offset: number) =>
+    content.endsWith(prefix, offset) ? match : prefix + match,
+  );
+}
+
+for (const entry of readdirSync(projectDir, { recursive: true, withFileTypes: true })) {
+  if (!entry.isFile() || ![".vcxproj", ".sln", ".slnx"].includes(extname(entry.name))) {
+    continue;
   }
-  let content = Deno.readTextFileSync(fullPath);
-  let changed = false;
-  for (const [pattern, replacement] of replacements) {
-    const newContent = typeof pattern === "string"
-      ? content.replaceAll(pattern, replacement)
-      : content.replace(pattern, replacement);
-    if (newContent !== content) {
-      content = newContent;
-      changed = true;
-    }
+  const filePath = join(entry.parentPath, entry.name);
+  const content = readFileSync(filePath, "utf8");
+  let updated = content.replaceAll("ReleaseWithoutAsm", "Release");
+  updated = prependValue(updated, "%(PreprocessorDefinitions)", "_CRT_SECURE_NO_WARNINGS");
+  if (filePath === join(projectDir, "Dll/MediaInfoDll.vcxproj")) {
+    updated = prependValue(
+      updated,
+      "%(AdditionalDependencies)</AdditionalDependencies>",
+      zlibLibrary,
+    );
   }
-  if (changed) {
-    Deno.writeTextFileSync(fullPath, content);
-    console.info(`Patched ${fullPath}`);
+  if (updated !== content) {
+    writeFileSync(filePath, updated);
+    console.info(`Patched ${filePath}`);
   } else {
-    console.warn(`%cNo changes needed for ${fullPath}`, "color: yellow");
+    console.warn(`No changes needed for ${filePath}`);
   }
 }
-
-function patchAllVcxproj(
-  dirPath: string,
-  replacements: Array<[string | RegExp, string]>,
-) {
-  const fullDirPath = path.join(rootDirPath, dirPath);
-  for (
-    const entry of fs.walkSync(fullDirPath, {
-      exts: [".vcxproj", ".sln", ".slnx"],
-    })
-  ) {
-    if (entry.isFile) {
-      const relativePath = path.relative(rootDirPath, entry.path);
-      patchFile(relativePath, replacements);
-    }
-  }
-}
-
-// Create symlink: zlibstatic.vcxproj -> zlibstat.vcxproj
-const symlinkTarget = path.join(
-  rootDirPath,
-  "zlib/contrib/vstudio/vc18/zlibstat.vcxproj",
-);
-if (!fs.existsSync(symlinkTarget)) {
-  Deno.symlinkSync("zlibstatic.vcxproj", symlinkTarget, { type: "file" });
-  console.info(`Created symlink ${symlinkTarget}`);
-}
-
-// Patch ReleaseWithoutAsm -> Release in all solution and vcxproj files
-patchAllVcxproj("MediaInfoLib/Project/MSVC2026", [
-  ["ReleaseWithoutAsm", "Release"],
-]);
-
-// Patch _CRT_SECURE_NO_WARNINGS into all vcxproj PreprocessorDefinitions
-patchAllVcxproj("MediaInfoLib/Project/MSVC2026", [
-  [
-    "%(PreprocessorDefinitions)",
-    "_CRT_SECURE_NO_WARNINGS;%(PreprocessorDefinitions)",
-  ],
-]);
-
-// Patch zlib dependency into MediaInfoDll.vcxproj
-patchFile("MediaInfoLib/Project/MSVC2026/Dll/MediaInfoDll.vcxproj", [
-  [
-    "%(AdditionalDependencies)</AdditionalDependencies>",
-    "..\\..\\..\\..\\zlib\\contrib\\vstudio\\vc18\\Release\\zs.lib;%(AdditionalDependencies)</AdditionalDependencies>",
-  ],
-]);

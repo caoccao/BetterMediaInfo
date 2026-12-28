@@ -45,10 +45,16 @@ jobs:
       with:
         vs-version: '[18.0,19.0)'
 
-    - name: Setup Deno
-      uses: denoland/setup-deno@v2
+    - name: Setup pnpm
+      uses: pnpm/action-setup@v5
       with:
-        deno-version: v2.x
+        version: 11
+
+    - name: Check TypeScript scripts
+      working-directory: scripts/ts
+      run: |
+        pnpm install --frozen-lockfile
+        pnpm run check
 
     - name: Setup CMake
       uses: jwlawson/actions-setup-cmake@v2
@@ -82,7 +88,7 @@ jobs:
         cd ..
         git clone -b ${{ env.MEDIA_INFO_LIB_VERSION }} --depth 1 https://github.com/MediaArea/MediaInfoLib.git
         cd BetterMediaInfo/scripts/ts
-        deno task patch
+        pnpm run patch
         cd ../../../MediaInfoLib\Project\MSVC2026
         msbuild MediaInfoLib.slnx -t:rebuild -verbosity:diag -property:Configuration=Release -property:Platform=x64
 
@@ -94,11 +100,6 @@ jobs:
       run: |
         cd src-tauri
         cargo test -r
-
-    - name: Setup pnpm
-      uses: pnpm/action-setup@v5
-      with:
-        version: 11
 
     - name: Build BetterMediaInfo
       run: |
