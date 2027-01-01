@@ -528,7 +528,7 @@ function Extract({ file, mkvToolNixPath }: ExtractProps) {
               const dir = await open({ directory: true, defaultPath: outputDir });
               if (dir) { setOutputDir(dir as string); }
             }}
-            sx={{ textTransform: 'none', whiteSpace: 'nowrap', height: 32 }}
+            sx={{ whiteSpace: 'nowrap', height: 32 }}
           >
             {t('extract.browse')}
           </Button>
@@ -536,21 +536,21 @@ function Extract({ file, mkvToolNixPath }: ExtractProps) {
         <Toolbar variant="dense" sx={{ gap: 1, justifyContent: 'center' }}>
           <Tooltip title={t('extract.copyCommandTooltip')}>
             <span>
-              <Button variant="outlined" size="small" disabled={!hasSelection} onClick={handleCopyCommand} startIcon={<ContentCopyIcon />} sx={{ textTransform: 'none', whiteSpace: 'nowrap', height: 32 }}>
+              <Button variant="outlined" size="small" disabled={!hasSelection} onClick={handleCopyCommand} startIcon={<ContentCopyIcon />} sx={{ whiteSpace: 'nowrap', height: 32 }}>
                 {t('extract.copyCommand')}
               </Button>
             </span>
           </Tooltip>
           <Tooltip title={t('extract.extractTooltip')}>
             <span>
-              <Button variant="outlined" size="small" disabled={!hasSelection || extracting} onClick={handleExtract} startIcon={<ContentCutIcon />} sx={{ textTransform: 'none', whiteSpace: 'nowrap', height: 32 }}>
+              <Button variant="outlined" size="small" disabled={!hasSelection || extracting} onClick={handleExtract} startIcon={<ContentCutIcon />} sx={{ whiteSpace: 'nowrap', height: 32 }}>
                 {t('extract.extract')}
               </Button>
             </span>
           </Tooltip>
           <Tooltip title={t('extract.closeTooltip')}>
             <span>
-              <Button variant="outlined" size="small" disabled={extracting} onClick={handleClose} startIcon={<CloseIcon />} sx={{ textTransform: 'none', whiteSpace: 'nowrap', height: 32 }}>
+              <Button variant="outlined" size="small" disabled={extracting} onClick={handleClose} startIcon={<CloseIcon />} sx={{ whiteSpace: 'nowrap', height: 32 }}>
                 {t('extract.close')}
               </Button>
             </span>

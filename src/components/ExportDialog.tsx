@@ -191,26 +191,26 @@ export default function ExportDialog({ open, onClose, file, streams }: ExportDia
           onChange={handleFormatChange}
           size="small"
         >
-          <ToggleButton value={ExportFormat.Text} sx={{ textTransform: 'none' }}>
+          <ToggleButton value={ExportFormat.Text}>
             {t('export.formatText')}
           </ToggleButton>
-          <ToggleButton value={ExportFormat.Markdown} sx={{ textTransform: 'none' }}>
+          <ToggleButton value={ExportFormat.Markdown}>
             {t('export.formatMarkdown')}
           </ToggleButton>
-          <ToggleButton value={ExportFormat.Html} sx={{ textTransform: 'none' }}>
+          <ToggleButton value={ExportFormat.Html}>
             {t('export.formatHtml')}
           </ToggleButton>
-          <ToggleButton value={ExportFormat.Png} sx={{ textTransform: 'none' }}>
+          <ToggleButton value={ExportFormat.Png}>
             {t('export.formatPng')}
           </ToggleButton>
         </ToggleButtonGroup>
-        <Button variant="contained" size="small" onClick={handleCopy} sx={{ textTransform: 'none' }}>
+        <Button variant="contained" size="small" onClick={handleCopy}>
           {t('dialog.copy')}
         </Button>
-        <Button variant="contained" size="small" onClick={handleSave} sx={{ textTransform: 'none' }}>
+        <Button variant="contained" size="small" onClick={handleSave}>
           {t('dialog.save')}
         </Button>
-        <Button variant="outlined" size="small" onClick={onClose} sx={{ textTransform: 'none' }}>
+        <Button variant="outlined" size="small" onClick={onClose}>
           {t('dialog.close')}
         </Button>
       </Box>

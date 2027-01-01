@@ -135,7 +135,6 @@ export default function About() {
   };
 
   const labelSx = {
-    textTransform: 'uppercase' as const,
     letterSpacing: 1,
     fontWeight: 600,
   };

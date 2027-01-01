@@ -152,7 +152,6 @@ function AppCard({ logo, title, intro, githubUrl, isPrimary }: AppCardProps) {
           startIcon={<GitHubIcon />}
           onClick={() => openUrl(githubUrl)}
           sx={(theme) => ({
-            textTransform: 'none',
             color: theme.palette.mode === 'dark' ? '#93c5fd' : '#1d4ed8',
             '&:hover': {
               backgroundColor: theme.palette.mode === 'dark'
@@ -244,7 +243,6 @@ function EmptyWelcome() {
             startIcon={<ArticleIcon />}
             onClick={() => openFileDialog(false)}
             sx={{
-              textTransform: 'none',
               fontWeight: 600,
               borderRadius: 2,
               backgroundColor: '#2563eb',
@@ -259,7 +257,6 @@ function EmptyWelcome() {
             startIcon={<FolderIcon />}
             onClick={() => openDirectoryDialog(false)}
             sx={(theme) => ({
-              textTransform: 'none',
               fontWeight: 600,
               borderRadius: 2,
               borderColor: theme.palette.mode === 'dark' ? '#60a5fa' : '#2563eb',

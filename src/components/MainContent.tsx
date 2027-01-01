@@ -456,7 +456,7 @@ export default function MainContent() {
           onChange={(_, newValue) => setTabIndex(newValue)}
           variant="scrollable"
           scrollButtons="auto"
-          sx={{ mt: 0, minHeight: '24px', '& .MuiTab-root': { textTransform: 'none' } }}
+          sx={{ mt: 0, minHeight: '24px' }}
         >
           {tabControls.map((control) => (
             <Tab
@@ -533,13 +533,13 @@ export default function MainContent() {
       >
         <DialogTitle>{dialogJsonCode?.title}</DialogTitle>
         <DialogActions sx={{ justifyContent: 'center', gap: 1, pt: 0 }}>
-          <Button variant="contained" color="primary" onClick={handleCopyJsonCode} sx={{ textTransform: 'none' }}>
+          <Button variant="contained" color="primary" onClick={handleCopyJsonCode}>
             {t('dialog.copy')}
           </Button>
-          <Button variant="contained" color="primary" onClick={handleSaveJsonCode} sx={{ textTransform: 'none' }}>
+          <Button variant="contained" color="primary" onClick={handleSaveJsonCode}>
             {t('dialog.save')}
           </Button>
-          <Button variant="outlined" onClick={() => setDialogJsonCode(null)} sx={{ textTransform: 'none' }}>
+          <Button variant="outlined" onClick={() => setDialogJsonCode(null)}>
             {t('dialog.close')}
           </Button>
         </DialogActions>
@@ -581,10 +581,10 @@ export default function MainContent() {
           </Box>
         </DialogContent>
         <DialogActions sx={{ justifyContent: 'center', gap: 1 }}>
-          <Button variant="contained" color="primary" onClick={handleBdFolderConfirm} sx={{ textTransform: 'none' }}>
+          <Button variant="contained" color="primary" onClick={handleBdFolderConfirm}>
             {t('dialog.openInBDMaster')}
           </Button>
-          <Button variant="outlined" onClick={() => setBdFolderPrompt(null)} sx={{ textTransform: 'none' }}>
+          <Button variant="outlined" onClick={() => setBdFolderPrompt(null)}>
             {t('dialog.cancel')}
           </Button>
         </DialogActions>

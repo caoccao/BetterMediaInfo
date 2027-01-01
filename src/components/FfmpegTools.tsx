@@ -904,7 +904,7 @@ function FfmpegTools({ file }: FfmpegToolsProps) {
             minHeight: '24px',
             borderBottom: 1,
             borderColor: 'divider',
-            '& .MuiTab-root': { minHeight: '24px', textTransform: 'none' },
+            '& .MuiTab-root': { minHeight: '24px' },
           }}
         >
           <Tab label={t('ffmpegTools.tabs.screenshots')} style={{ minHeight: '24px' }} />
@@ -1072,7 +1072,7 @@ function FfmpegTools({ file }: FfmpegToolsProps) {
                         value={format}
                         disabled={capturing}
                         onChange={(_, v) => v && setFormat(v)}
-                        sx={{ display: 'block', mt: 0.5, '& .MuiToggleButton-root': { textTransform: 'none' } }}
+                        sx={{ display: 'block', mt: 0.5 }}
                       >
                         <ToggleButton value="png">{t('ffmpegTools.formatPng')}</ToggleButton>
                         <ToggleButton value="jpg">{t('ffmpegTools.formatJpg')}</ToggleButton>
@@ -1167,7 +1167,6 @@ function FfmpegTools({ file }: FfmpegToolsProps) {
               fullWidth
               startIcon={<StopIcon />}
               onClick={handleCancel}
-              sx={{ textTransform: 'none' }}
             >
               {t('ffmpegTools.cancel')}
             </Button>
@@ -1178,7 +1177,6 @@ function FfmpegTools({ file }: FfmpegToolsProps) {
               startIcon={<PhotoCameraIcon />}
               disabled={metaLoading || !!metaError}
               onClick={handleCapture}
-              sx={{ textTransform: 'none' }}
             >
               {t('ffmpegTools.capture')}
             </Button>
@@ -1193,10 +1191,10 @@ function FfmpegTools({ file }: FfmpegToolsProps) {
           <DialogContentText>{t('ffmpegTools.confirmClose.message')}</DialogContentText>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setConfirmCloseOpen(false)} sx={{ textTransform: 'none' }}>
+          <Button onClick={() => setConfirmCloseOpen(false)}>
             {t('ffmpegTools.confirmClose.keepRunning')}
           </Button>
-          <Button color="error" onClick={handleConfirmStopAndClose} sx={{ textTransform: 'none' }}>
+          <Button color="error" onClick={handleConfirmStopAndClose}>
             {t('ffmpegTools.confirmClose.stopAndClose')}
           </Button>
         </DialogActions>

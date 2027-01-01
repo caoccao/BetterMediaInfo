@@ -276,6 +276,7 @@ function App() {
           ...getPaletteByTheme(selectedTheme, mode),
         },
         typography: {
+          allVariants: { textTransform: 'none' },
           fontSize: 12,
         },
         components: {

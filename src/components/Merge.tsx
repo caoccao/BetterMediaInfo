@@ -1460,21 +1460,21 @@ function Merge({ file, mkvToolNixPath }: MergeProps) {
         <Toolbar variant="dense" sx={{ gap: 1, justifyContent: 'center' }}>
           <Tooltip title={t('merge.copyCommandTooltip')}>
             <span>
-              <Button variant="outlined" size="small" disabled={!canCopyCommand} onClick={handleCopyCommand} startIcon={<ContentCopyIcon />} sx={{ textTransform: 'none', whiteSpace: 'nowrap', height: 32 }}>
+              <Button variant="outlined" size="small" disabled={!canCopyCommand} onClick={handleCopyCommand} startIcon={<ContentCopyIcon />} sx={{ whiteSpace: 'nowrap', height: 32 }}>
                 {t('merge.copyCommand')}
               </Button>
             </span>
           </Tooltip>
           <Tooltip title={t('merge.mergeTooltip')}>
             <span>
-              <Button variant="outlined" size="small" disabled={!canRunMerge} onClick={handleMerge} startIcon={<TransformIcon />} sx={{ textTransform: 'none', whiteSpace: 'nowrap', height: 32 }}>
+              <Button variant="outlined" size="small" disabled={!canRunMerge} onClick={handleMerge} startIcon={<TransformIcon />} sx={{ whiteSpace: 'nowrap', height: 32 }}>
                 {t('merge.merge')}
               </Button>
             </span>
           </Tooltip>
           <Tooltip title={t('merge.closeTooltip')}>
             <span>
-              <Button variant="outlined" size="small" disabled={merging} onClick={handleClose} startIcon={<CloseIcon />} sx={{ textTransform: 'none', whiteSpace: 'nowrap', height: 32 }}>
+              <Button variant="outlined" size="small" disabled={merging} onClick={handleClose} startIcon={<CloseIcon />} sx={{ whiteSpace: 'nowrap', height: 32 }}>
                 {t('merge.close')}
               </Button>
             </span>

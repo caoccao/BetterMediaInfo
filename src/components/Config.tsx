@@ -883,7 +883,7 @@ function TemplatesPanelBody({
           size="small"
           onClick={handleAddAll}
           disabled={filteredRight.length === 0}
-          sx={{ textTransform: 'none', whiteSpace: 'nowrap', height: 36 }}
+          sx={{ whiteSpace: 'nowrap', height: 36 }}
         >
           {t('config.addAll')}
         </Button>
@@ -892,7 +892,7 @@ function TemplatesPanelBody({
           size="small"
           onClick={handleRemoveAll}
           disabled={leftProperties.length === 0}
-          sx={{ textTransform: 'none', whiteSpace: 'nowrap', height: 36 }}
+          sx={{ whiteSpace: 'nowrap', height: 36 }}
         >
           {t('config.removeAll')}
         </Button>
@@ -1321,7 +1321,7 @@ function MkvLanguagesPanel({
           size="small"
           onClick={handleAddAll}
           disabled={filteredAvailableLanguageCodes.length === 0}
-          sx={{ textTransform: 'none', whiteSpace: 'nowrap', height: 36 }}
+          sx={{ whiteSpace: 'nowrap', height: 36 }}
         >
           {t('config.addAll')}
         </Button>
@@ -1330,7 +1330,7 @@ function MkvLanguagesPanel({
           size="small"
           onClick={handleRemoveAll}
           disabled={preferredLanguageCodes.length === 0}
-          sx={{ textTransform: 'none', whiteSpace: 'nowrap', height: 36 }}
+          sx={{ whiteSpace: 'nowrap', height: 36 }}
         >
           {t('config.removeAll')}
         </Button>
@@ -1655,7 +1655,6 @@ function MkvTitleAutocompletionPanel({
           size="small"
           startIcon={<AddIcon />}
           onClick={handleAdd}
-          sx={{ textTransform: 'none' }}
         >
           {t('config.add')}
         </Button>
@@ -2385,7 +2384,6 @@ export default function Config() {
             }
           }}
           size="small"
-          sx={{ '& .MuiToggleButton-root': { textTransform: 'none' } }}
         >
           <ToggleButton value={Protocol.DisplayMode.Auto} sx={{ px: 1.5, gap: 0.5 }}>
             <AutoIcon sx={{ fontSize: 16 }} />
@@ -2605,26 +2603,26 @@ export default function Config() {
           icon={<VideoIcon sx={{ fontSize: 16 }} />}
           iconPosition="start"
           label={t('config.video')}
-          sx={{ minHeight: 36, textTransform: 'none' }}
+          sx={{ minHeight: 36 }}
         />
         <Tab
           icon={<AudioIcon sx={{ fontSize: 16 }} />}
           iconPosition="start"
           label={t('config.audio')}
-          sx={{ minHeight: 36, textTransform: 'none' }}
+          sx={{ minHeight: 36 }}
         />
         <Tab
           icon={<AppearanceIcon sx={{ fontSize: 16 }} />}
           iconPosition="start"
           label={t('config.image')}
-          sx={{ minHeight: 36, textTransform: 'none' }}
+          sx={{ minHeight: 36 }}
         />
         {isWindows && (
           <Tab
             icon={<FolderIcon sx={{ fontSize: 16 }} />}
             iconPosition="start"
             label={t('config.folder')}
-            sx={{ minHeight: 36, textTransform: 'none' }}
+            sx={{ minHeight: 36 }}
           />
         )}
       </Tabs>
@@ -2647,7 +2645,6 @@ export default function Config() {
                   convertFileExtensions(fileExtensionsVideo),
                   setVideoContextMenuRegistered,
                 )}
-                sx={{ textTransform: 'none' }}
               >
                 {t('config.registerContextMenu')}
               </Button>
@@ -2659,7 +2656,6 @@ export default function Config() {
                   convertFileExtensions(fileExtensionsVideo),
                   setVideoContextMenuRegistered,
                 )}
-                sx={{ textTransform: 'none' }}
               >
                 {t('config.unregisterContextMenu')}
               </Button>
@@ -2686,7 +2682,6 @@ export default function Config() {
                   convertFileExtensions(fileExtensionsAudio),
                   setAudioContextMenuRegistered,
                 )}
-                sx={{ textTransform: 'none' }}
               >
                 {t('config.registerContextMenu')}
               </Button>
@@ -2698,7 +2693,6 @@ export default function Config() {
                   convertFileExtensions(fileExtensionsAudio),
                   setAudioContextMenuRegistered,
                 )}
-                sx={{ textTransform: 'none' }}
               >
                 {t('config.unregisterContextMenu')}
               </Button>
@@ -2725,7 +2719,6 @@ export default function Config() {
                   convertFileExtensions(fileExtensionsImage),
                   setImageContextMenuRegistered,
                 )}
-                sx={{ textTransform: 'none' }}
               >
                 {t('config.registerContextMenu')}
               </Button>
@@ -2737,7 +2730,6 @@ export default function Config() {
                   convertFileExtensions(fileExtensionsImage),
                   setImageContextMenuRegistered,
                 )}
-                sx={{ textTransform: 'none' }}
               >
                 {t('config.unregisterContextMenu')}
               </Button>
@@ -2752,7 +2744,6 @@ export default function Config() {
             size="small"
             disabled={folderContextMenuRegistered}
             onClick={handleRegisterFolderContextMenu}
-            sx={{ textTransform: 'none' }}
           >
             {t('config.registerFolderContextMenu')}
           </Button>
@@ -2761,7 +2752,6 @@ export default function Config() {
             size="small"
             disabled={!folderContextMenuRegistered}
             onClick={handleUnregisterFolderContextMenu}
-            sx={{ textTransform: 'none' }}
           >
             {t('config.unregisterFolderContextMenu')}
           </Button>
@@ -2782,19 +2772,19 @@ export default function Config() {
           icon={<VideoIcon sx={{ fontSize: 16 }} />}
           iconPosition="start"
           label={t('config.video')}
-          sx={{ minHeight: 36, textTransform: 'none' }}
+          sx={{ minHeight: 36 }}
         />
         <Tab
           icon={<AudioIcon sx={{ fontSize: 16 }} />}
           iconPosition="start"
           label={t('config.audio')}
-          sx={{ minHeight: 36, textTransform: 'none' }}
+          sx={{ minHeight: 36 }}
         />
         <Tab
           icon={<SubtitleIcon sx={{ fontSize: 16 }} />}
           iconPosition="start"
           label={t('config.text')}
-          sx={{ minHeight: 36, textTransform: 'none' }}
+          sx={{ minHeight: 36 }}
         />
       </Tabs>
       {formatTab === 0 && <StreamFormatPanel state={videoFormat} onChange={setVideoFormat} />}
@@ -2837,7 +2827,7 @@ export default function Config() {
                 variant="outlined"
                 size="small"
                 onClick={handleBrowseMpcHcPath}
-                sx={{ minWidth: 90, height: 36, textTransform: 'none' }}
+                sx={{ minWidth: 90, height: 36 }}
               >
                 {t('config.browse')}
               </Button>
@@ -2845,7 +2835,7 @@ export default function Config() {
                 variant="outlined"
                 size="small"
                 onClick={handleDetectMpcHc}
-                sx={{ minWidth: 90, height: 36, textTransform: 'none' }}
+                sx={{ minWidth: 90, height: 36 }}
               >
                 {t('config.detect')}
               </Button>
@@ -2881,7 +2871,7 @@ export default function Config() {
               size="small"
               disabled={!mkvtoolnixFound}
               onClick={handleOpenMkvOptionsDialog}
-              sx={{ minWidth: 112, height: 32, textTransform: 'none' }}
+              sx={{ minWidth: 112, height: 32 }}
             >
               {t('config.moreOptions')}
             </Button>
@@ -2904,7 +2894,7 @@ export default function Config() {
               variant="outlined"
               size="small"
               onClick={handleBrowseMkvToolNixPath}
-              sx={{ minWidth: 90, height: 36, textTransform: 'none' }}
+              sx={{ minWidth: 90, height: 36 }}
             >
               {t('config.browse')}
             </Button>
@@ -2912,7 +2902,7 @@ export default function Config() {
               variant="outlined"
               size="small"
               onClick={handleDetectMkvToolNix}
-              sx={{ minWidth: 90, height: 36, textTransform: 'none' }}
+              sx={{ minWidth: 90, height: 36 }}
             >
               {t('config.detect')}
             </Button>
@@ -2953,7 +2943,7 @@ export default function Config() {
             <Tabs
               value={mkvOptionsTab}
               onChange={(_e, value: number) => setMkvOptionsTab(value)}
-              sx={{ mt: 0, minHeight: '24px', '& .MuiTab-root': { textTransform: 'none' } }}
+              sx={{ mt: 0, minHeight: '24px' }}
             >
               <Tab label={t('config.general')} style={{ minHeight: '24px' }} sx={{ py: 0, my: 0 }} />
               <Tab label={t('config.languages')} style={{ minHeight: '24px' }} sx={{ py: 0, my: 0 }} />
@@ -3025,7 +3015,7 @@ export default function Config() {
             variant="contained"
             disabled={mkvOptionsSaving}
             onClick={handleOkMkvOptionsDialog}
-            sx={{ minWidth: 90, textTransform: 'none' }}
+            sx={{ minWidth: 90 }}
           >
             {t('config.ok')}
           </Button>
@@ -3033,7 +3023,7 @@ export default function Config() {
             variant="outlined"
             disabled={mkvOptionsSaving}
             onClick={handleCancelMkvOptionsDialog}
-            sx={{ minWidth: 90, textTransform: 'none' }}
+            sx={{ minWidth: 90 }}
           >
             {t('config.cancel')}
           </Button>
@@ -3062,7 +3052,7 @@ export default function Config() {
               variant="outlined"
               size="small"
               onClick={handleBrowseFfmpegPath}
-              sx={{ minWidth: 90, height: 36, textTransform: 'none' }}
+              sx={{ minWidth: 90, height: 36 }}
             >
               {t('config.browse')}
             </Button>
@@ -3109,7 +3099,7 @@ export default function Config() {
               variant="outlined"
               size="small"
               onClick={handleBrowseBatchMkvExtractPath}
-              sx={{ minWidth: 90, height: 36, textTransform: 'none' }}
+              sx={{ minWidth: 90, height: 36 }}
             >
               {t('config.browse')}
             </Button>
@@ -3117,7 +3107,7 @@ export default function Config() {
               variant="outlined"
               size="small"
               onClick={handleDetectBatchMkvExtract}
-              sx={{ minWidth: 90, height: 36, textTransform: 'none' }}
+              sx={{ minWidth: 90, height: 36 }}
             >
               {t('config.detect')}
             </Button>
@@ -3164,7 +3154,7 @@ export default function Config() {
               variant="outlined"
               size="small"
               onClick={handleBrowseBdMasterPath}
-              sx={{ minWidth: 90, height: 36, textTransform: 'none' }}
+              sx={{ minWidth: 90, height: 36 }}
             >
               {t('config.browse')}
             </Button>
@@ -3172,7 +3162,7 @@ export default function Config() {
               variant="outlined"
               size="small"
               onClick={handleDetectBdMaster}
-              sx={{ minWidth: 90, height: 36, textTransform: 'none' }}
+              sx={{ minWidth: 90, height: 36 }}
             >
               {t('config.detect')}
             </Button>
@@ -3207,43 +3197,43 @@ export default function Config() {
           icon={<GeneralIcon sx={{ fontSize: 16 }} />}
           iconPosition="start"
           label={t('config.general')}
-          sx={{ minHeight: 36, textTransform: 'none' }}
+          sx={{ minHeight: 36 }}
         />
         <Tab
           icon={<VideoIcon sx={{ fontSize: 16 }} />}
           iconPosition="start"
           label={t('config.video')}
-          sx={{ minHeight: 36, textTransform: 'none' }}
+          sx={{ minHeight: 36 }}
         />
         <Tab
           icon={<AudioIcon sx={{ fontSize: 16 }} />}
           iconPosition="start"
           label={t('config.audio')}
-          sx={{ minHeight: 36, textTransform: 'none' }}
+          sx={{ minHeight: 36 }}
         />
         <Tab
           icon={<SubtitleIcon sx={{ fontSize: 16 }} />}
           iconPosition="start"
           label={t('config.text')}
-          sx={{ minHeight: 36, textTransform: 'none' }}
+          sx={{ minHeight: 36 }}
         />
         <Tab
           icon={<OtherIcon sx={{ fontSize: 16 }} />}
           iconPosition="start"
           label={t('config.other')}
-          sx={{ minHeight: 36, textTransform: 'none' }}
+          sx={{ minHeight: 36 }}
         />
         <Tab
           icon={<ImageIcon sx={{ fontSize: 16 }} />}
           iconPosition="start"
           label={t('config.image')}
-          sx={{ minHeight: 36, textTransform: 'none' }}
+          sx={{ minHeight: 36 }}
         />
         <Tab
           icon={<MenuStreamIcon sx={{ fontSize: 16 }} />}
           iconPosition="start"
           label={t('config.menu')}
-          sx={{ minHeight: 36, textTransform: 'none' }}
+          sx={{ minHeight: 36 }}
         />
       </Tabs>
       {(() => {
@@ -3303,7 +3293,6 @@ export default function Config() {
             alignItems: 'center',
             justifyContent: 'flex-start',
             textAlign: 'left',
-            textTransform: 'none',
           },
         }}
       >
